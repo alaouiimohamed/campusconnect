@@ -12,6 +12,8 @@ Base : `http://localhost:8000/api/` en local. Toutes les requêtes et réponses 
 | POST | `/api/auth/logout/` | Non | Déconnexion : jeton de rafraîchissement en liste noire (US02) |
 | GET | `/api/auth/me/` | **Oui** | Utilisateur connecté (US02) |
 | POST | `/api/evenements/` | **Oui** (ORGANISATEUR, PROFESSEUR) | Création d'un événement (US07) |
+| GET | `/api/evenements/<id>/` | Non si publié, sinon **Oui** (organisateur de l'événement) | Détail d'un événement (US08) |
+| PATCH | `/api/evenements/<id>/` | **Oui** (organisateur de l'événement) | Modification d'un événement (US08) |
 | GET | `/api/categories/` | Non | Liste des catégories |
 | POST | `/api/categories/` | **Oui** (ADMIN) | Créer une catégorie (US15) |
 | GET | `/api/categories/<id>/` | Non | Consulter une catégorie |
@@ -582,4 +584,102 @@ Rôle `ETUDIANT` ou `ADMIN` :
 
 ```json
 { "detail": "Seuls les organisateurs et les professeurs peuvent créer un événement." }
+```
+
+---
+
+## GET `/api/evenements/<id>/` – Détail d'un événement (US08)
+
+- Un événement `PUBLIE` est visible par tous, sans authentification.
+- Dans tout autre statut (`BROUILLON`, `EN_ATTENTE`…), seul son **organisateur** le voit. Pour
+  les autres utilisateurs, connectés ou non, la réponse est `404` : l'existence d'un brouillon
+  n'est pas révélée.
+
+### `200 OK`
+
+Même corps que la réponse `201` de `POST /api/evenements/`.
+
+### `404 Not Found`
+
+Identifiant inexistant, ou événement non publié d'un autre organisateur :
+
+```json
+{ "detail": "Événement introuvable." }
+```
+
+---
+
+## PATCH `/api/evenements/<id>/` – Modifier un événement (US08)
+
+**Authentification requise.** Seul l'**organisateur de l'événement** (rôle `ORGANISATEUR` ou
+`PROFESSEUR`) peut le modifier. `PUT` n'est pas proposé (`405`).
+
+Modification partielle : seuls les champs envoyés changent. Champs acceptés : `titre`,
+`categories`, `description`, `date_debut`, `date_fin`, `lieu`, `capacite`, `statut`.
+
+Règles :
+
+- **mêmes validations qu'à la création** (voir `POST /api/evenements/`), appliquées aux champs
+  envoyés ; les dates sont comparées aux valeurs déjà enregistrées (envoyer seulement `date_fin`
+  la compare à la `date_debut` existante) ;
+- `categories` **remplace** la liste des catégories ;
+- statut de l'événement :
+
+  | Statut actuel | Modification |
+  |---|---|
+  | `BROUILLON`, `EN_ATTENTE` | Acceptée |
+  | `PUBLIE` | Acceptée ; l'événement **repasse `EN_ATTENTE`** (l'administration doit le revalider), ou `BROUILLON` si la requête le demande |
+  | `COMPLET`, `EN_COURS`, `TERMINE`, `ANNULE` | Refusée (`400`) |
+
+- `statut` dans la requête : `BROUILLON` ou `EN_ATTENTE` seulement ;
+- `capacite` ne peut pas descendre sous le nombre d'inscriptions **confirmées** (les inscriptions
+  en liste d'attente ou annulées ne comptent pas) ;
+- l'organisateur ne change jamais : un champ `organisateur` envoyé est **ignoré**.
+
+### Exemple de requête
+
+```http
+PATCH /api/evenements/7/
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+Content-Type: application/json
+
+{
+  "lieu": "Salle 3, FPK",
+  "capacite": 80
+}
+```
+
+### `200 OK`
+
+L'événement complet, même corps que la réponse `201` de `POST /api/evenements/`. Pour un
+événement qui était publié, `statut` vaut alors `EN_ATTENTE`.
+
+### `400 Bad Request`
+
+Mêmes messages par champ qu'à la création, plus :
+
+| Cas | Réponse |
+|---|---|
+| Capacité sous les inscriptions confirmées | `{"capacite": ["La capacité ne peut pas être inférieure au nombre d'inscriptions confirmées (3)."]}` |
+| Événement terminé | `{"detail": "Cet événement est terminé : il ne peut plus être modifié."}` |
+| Événement annulé | `{"detail": "Cet événement est annulé : il ne peut plus être modifié."}` |
+| Événement complet ou en cours | `{"detail": "Cet événement est complet : il ne peut plus être modifié."}` (ou « en cours ») |
+
+### `401 Unauthorized`
+
+Sans jeton, ou jeton invalide ou expiré : mêmes réponses que pour `/api/auth/me/`.
+
+### `403 Forbidden`
+
+Utilisateur connecté qui n'est pas l'organisateur de l'événement (autre organisateur, étudiant,
+administrateur) :
+
+```json
+{ "detail": "Seul l'organisateur de cet événement peut le modifier." }
+```
+
+### `404 Not Found`
+
+```json
+{ "detail": "Événement introuvable." }
 ```
