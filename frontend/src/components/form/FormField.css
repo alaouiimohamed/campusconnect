@@ -36,6 +36,15 @@
   font: inherit;
 }
 
+/* Sans icône, pas de place réservée à gauche */
+.field__control:not(:has(.field__icon)) .field__input {
+  padding-left: var(--space-4);
+}
+
+textarea.field__input {
+  resize: vertical;
+}
+
 .field__input::placeholder {
   color: var(--color-text-muted);
   opacity: 1;

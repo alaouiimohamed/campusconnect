@@ -8,18 +8,21 @@ import "./FormField.css";
  * - erreur écrite « Erreur : … », reliée par aria-describedby,
  *   et signalée par une bordure épaisse (pas seulement par la couleur) ;
  * - `hint` affiche une aide sous le champ, reliée elle aussi par aria-describedby ;
- * - `revealable` ajoute un bouton œil pour afficher/masquer un mot de passe.
+ * - `revealable` ajoute un bouton œil pour afficher/masquer un mot de passe ;
+ * - `as` vaut "input" (défaut), "select" (options en `children`) ou "textarea".
  */
 export default function FormField({
   id,
   name,
   label,
+  as: Control = "input",
   type = "text",
   icon: IconComponent,
   hint,
   error,
   revealable = false,
   revealLabel = "le mot de passe",
+  children,
   ...inputProps
 }) {
   const [revealed, setRevealed] = useState(false);
@@ -36,15 +39,17 @@ export default function FormField({
       </label>
       <div className="field__control">
         {IconComponent && <IconComponent className="field__icon" />}
-        <input
+        <Control
           id={id}
           name={name}
-          type={inputType}
+          type={Control === "input" ? inputType : undefined}
           className="field__input"
           aria-invalid={error ? "true" : undefined}
           aria-describedby={describedBy}
           {...inputProps}
-        />
+        >
+          {children}
+        </Control>
         {revealable && (
           <button
             type="button"
