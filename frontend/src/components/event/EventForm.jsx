@@ -57,9 +57,10 @@ function RequiredLabel({ children }) {
 
 /**
  * En-tête commun des pages d'événement (création US07, modification US08) :
- * lien de retour, titre et rappel des champs obligatoires.
+ * lien de retour, titre et rappel des champs obligatoires (`intro`, masqué
+ * pendant un chargement ou une erreur).
  */
-export function EventPage({ title, children }) {
+export function EventPage({ title, intro = true, children }) {
   useEffect(() => {
     document.title = `${title} · Synapse`;
   }, [title]);
@@ -70,9 +71,11 @@ export function EventPage({ title, children }) {
         <span aria-hidden="true">← </span>Espace organisateur
       </Link>
       <h1 className="event-form-page__title">{title}</h1>
-      <p className="event-form-page__intro">
-        Les champs marqués d'un astérisque (*) sont obligatoires.
-      </p>
+      {intro && (
+        <p className="event-form-page__intro">
+          Les champs marqués d'un astérisque (*) sont obligatoires.
+        </p>
+      )}
       {children}
     </main>
   );
