@@ -86,4 +86,7 @@
   /* Carte d'inscription : assez large pour deux champs mot de passe côte à côte */
   --auth-card-max-width: 46rem;
   --status-dot-size: 0.625rem;
+  /* Pages de l'espace organisateur : formulaire + colonne d'aperçu */
+  --page-max-width: 72rem;
+  --preview-column-width: 24rem;
 }

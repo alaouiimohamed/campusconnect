@@ -1,6 +1,7 @@
 import { Route, Routes } from "react-router";
 import AuthProvider from "./auth/AuthProvider";
 import { RedirectIfAuthenticated, RequireAuth } from "./auth/routes";
+import CreateEventPage from "./pages/CreateEventPage";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import OrganizerRegisterPage from "./pages/OrganizerRegisterPage";
@@ -24,6 +25,12 @@ export default function App() {
           <Route
             path="/organisateur"
             element={<SpacePage title="Espace organisateur" />}
+          />
+        </Route>
+        <Route element={<RequireAuth role={["ORGANISATEUR", "PROFESSEUR"]} />}>
+          <Route
+            path="/organisateur/evenements/nouveau"
+            element={<CreateEventPage />}
           />
         </Route>
       </Routes>
