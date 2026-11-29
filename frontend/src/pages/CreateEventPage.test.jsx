@@ -122,7 +122,9 @@ describe("CreateEventPage – affichage", () => {
     expect(within(preview).getByText("Lieu à définir")).toBeInTheDocument();
     expect(within(preview).getByText("Date à définir")).toBeInTheDocument();
     expect(within(preview).getByText("Capacité à définir")).toBeInTheDocument();
-    expect(document.title).toBe("Créer un événement · Synapse");
+    // Le titre de l'onglet est fixé dans un effet, après l'affichage de la
+    // page (elle-même rendue après la restauration asynchrone de la session).
+    await waitFor(() => expect(document.title).toBe("Créer un événement · Synapse"));
   });
 
   it("charge les catégories depuis l'API dans la liste", async () => {
