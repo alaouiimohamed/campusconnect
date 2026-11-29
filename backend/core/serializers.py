@@ -1,7 +1,7 @@
 from django.utils import timezone
 from rest_framework import serializers
 
-from .models import Categorie, Evenement
+from .models import Categorie, Evenement, Inscription
 
 # Statuts qu'un organisateur peut choisir à la création :
 # « Enregistrer le brouillon » ou « Soumettre pour validation ».
@@ -176,3 +176,42 @@ class EvenementCreateSerializer(serializers.ModelSerializer):
         ).data
         data["organisateur"] = _organisateur(instance.organisateur)
         return data
+
+
+class EvenementUpdateSerializer(EvenementCreateSerializer):
+    """Modification partielle d'un événement (US08), toujours en partial=True.
+
+    Mêmes règles qu'à la création, appliquées aux seuls champs envoyés et
+    comparées aux valeurs déjà enregistrées (dates, capacité). L'organisateur
+    reste en lecture seule : il n'est jamais modifié par la requête.
+    """
+
+    def validate(self, attrs):
+        evenement = self.instance
+        if "date_debut" in attrs or "date_fin" in attrs:
+            debut = attrs.get("date_debut", evenement.date_debut)
+            fin = attrs.get("date_fin", evenement.date_fin)
+            if debut and fin and fin <= debut:
+                raise serializers.ValidationError(
+                    {"date_fin": "La date de fin doit être après la date de début."}
+                )
+
+        if "capacite" in attrs:
+            confirmees = evenement.inscriptions.filter(
+                statut=Inscription.Statut.CONFIRMEE
+            ).count()
+            if attrs["capacite"] < confirmees:
+                raise serializers.ValidationError(
+                    {
+                        "capacite": "La capacité ne peut pas être inférieure au "
+                        f"nombre d'inscriptions confirmées ({confirmees})."
+                    }
+                )
+        return attrs
+
+    def update(self, instance, validated_data):
+        # Un événement publié modifié doit être revalidé par l'administration :
+        # il repasse EN_ATTENTE, sauf si la requête demande BROUILLON.
+        if instance.statut == Evenement.Statut.PUBLIE and validated_data:
+            validated_data.setdefault("statut", Evenement.Statut.EN_ATTENTE)
+        return super().update(instance, validated_data)

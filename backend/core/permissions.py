@@ -19,6 +19,23 @@ class EstOrganisateurOuProfesseur(BasePermission):
         return request.user.role in ROLES_ORGANISATEUR
 
 
+class EstOrganisateurProprietaire(BasePermission):
+    """Réservé à l'organisateur de l'événement (US08).
+
+    Contrôle par objet : la vue renvoie d'abord 404 si l'événement n'existe
+    pas, puis 403 pour tout autre utilisateur (autre organisateur, étudiant,
+    administrateur). À placer après IsAuthenticated (401 sans jeton).
+    """
+
+    message = "Seul l'organisateur de cet événement peut le modifier."
+
+    def has_object_permission(self, request, view, obj):
+        return (
+            request.user.role in ROLES_ORGANISATEUR
+            and obj.organisateur_id == request.user.pk
+        )
+
+
 class EstAdministrateur(BasePermission):
     """Réservé aux comptes ayant le rôle ADMIN."""
 
