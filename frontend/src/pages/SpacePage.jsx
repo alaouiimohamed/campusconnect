@@ -39,6 +39,11 @@ export default function SpacePage({ title, canCreateEvent = false }) {
   const navigate = useNavigate();
   const [leaving, setLeaving] = useState(false);
   const [eventSaved] = useState(() => successMessage(location.state));
+  // Événement tout juste créé : lien vers sa modification (US08), en attendant
+  // la page « Mes événements ».
+  const [createdEventId] = useState(() =>
+    location.state?.eventCreated ? location.state.eventId : undefined,
+  );
 
   useEffect(() => {
     document.title = `${title} · Synapse`;
@@ -62,7 +67,20 @@ export default function SpacePage({ title, canCreateEvent = false }) {
       {eventSaved && (
         <p className="space-page__banner" role="status">
           <CheckIcon />
-          <span>{eventSaved}</span>
+          <span>
+            {eventSaved}
+            {createdEventId != null && (
+              <>
+                {" "}
+                <Link
+                  className="space-page__banner-link"
+                  to={`/organisateur/evenements/${createdEventId}/modifier`}
+                >
+                  Modifier cet événement
+                </Link>
+              </>
+            )}
+          </span>
         </p>
       )}
       <h1 className="space-page__title">Bonjour {user.first_name}</h1>

@@ -25,12 +25,14 @@ function setup({
   user = ORGANISATEUR,
   categories = { status: 200, body: CATEGORIES },
   create,
+  routes,
 } = {}) {
   setTokens({ access: null, refresh: "refresh-0" });
   const fetchSpy = mockApi({
     ...session(user),
     "GET /api/categories/": categories,
     ...(create && { "POST /api/evenements/": create }),
+    ...routes,
   });
   const userEv = userEvent.setup();
   const router = createMemoryRouter([{ path: "*", element: <App /> }], {
@@ -280,6 +282,52 @@ describe("CreateEventPage – envoi", () => {
     );
     // Message lu une seule fois : l'état est retiré de l'historique.
     await waitFor(() => expect(router.state.location.state).toBeNull());
+  });
+
+  it("le message de succès propose de modifier l'événement créé", async () => {
+    const created = {
+      id: 7,
+      titre: "Atelier IA générative",
+      description: "Découverte des modèles génératifs.",
+      date_debut: DEBUT,
+      date_fin: FIN,
+      lieu: "Salle 3, FPK",
+      capacite: 40,
+      categories: [{ id: 1, nom: "Conférence" }],
+      statut: "BROUILLON",
+      organisateur: { id: ORGANISATEUR.id, organisation: "BDE de la FPK" },
+    };
+    const { user, router } = setup({
+      create: { status: 201, body: created },
+      routes: { "GET /api/evenements/7/": { status: 200, body: created } },
+    });
+
+    await fillForm(user);
+    await user.click(screen.getByRole("button", { name: DRAFT }));
+
+    const banner = await screen.findByRole("status");
+    const link = within(banner).getByRole("link", { name: "Modifier cet événement" });
+    expect(link).toHaveAttribute("href", "/organisateur/evenements/7/modifier");
+
+    await user.click(link);
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Modifier l'événement" }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/organisateur/evenements/7/modifier");
+    expect(await screen.findByLabelText("Titre *")).toHaveValue(
+      "Atelier IA générative",
+    );
+  });
+
+  it("sans identifiant renvoyé, pas de lien de modification", async () => {
+    const { user } = setup({ create: { status: 201, body: {} } });
+
+    await fillForm(user);
+    await user.click(screen.getByRole("button", { name: DRAFT }));
+
+    const banner = await screen.findByRole("status");
+    expect(banner).toHaveTextContent("Votre brouillon a été enregistré.");
+    expect(within(banner).queryByRole("link")).not.toBeInTheDocument();
   });
 
   it("« Soumettre pour validation » envoie le statut EN_ATTENTE", async () => {

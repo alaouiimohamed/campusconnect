@@ -12,15 +12,19 @@ const MESSAGES = {
  * Création d'un événement (US07), réservée aux organisateurs et aux
  * professeurs. Deux envois possibles : brouillon (BROUILLON) ou soumission
  * pour validation par l'administrateur (EN_ATTENTE).
- * Après un 201, retour vers /organisateur avec l'état { eventCreated: statut },
- * qui y affiche le message de succès.
+ * Après un 201, retour vers /organisateur avec l'état
+ * { eventCreated: statut, eventId }, qui y affiche le message de succès et,
+ * en attendant la page « Mes événements », un lien vers la modification.
  */
 export default function CreateEventPage() {
   const navigate = useNavigate();
 
   async function handleSubmit({ values, statut }) {
-    await createEvenement({ ...toPayload(values), statut });
-    navigate("/organisateur", { replace: true, state: { eventCreated: statut } });
+    const created = await createEvenement({ ...toPayload(values), statut });
+    navigate("/organisateur", {
+      replace: true,
+      state: { eventCreated: statut, eventId: created?.id },
+    });
   }
 
   return (
