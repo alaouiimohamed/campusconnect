@@ -445,6 +445,9 @@ Réservé aux administrateurs. Tous les champs modifiables doivent être fournis
 
 Réservé aux administrateurs. Retourne `204 No Content`.
 
+Une catégorie utilisée par au moins un événement (quel que soit son statut) ne peut pas
+être supprimée : l'API répond `409 Conflict` et la catégorie reste inchangée.
+
 ### Erreurs
 
 - `400 Bad Request` pour un nom vide :
@@ -457,6 +460,8 @@ Réservé aux administrateurs. Retourne `204 No Content`.
 - `403 Forbidden` pour un utilisateur authentifié qui n'est pas administrateur :
   `{"detail": "Seuls les administrateurs peuvent gérer les catégories."}`
 - `404 Not Found` lorsque l'identifiant de catégorie n'existe pas.
+- `409 Conflict` pour la suppression d'une catégorie utilisée par au moins un événement :
+  `{"detail": "Impossible de supprimer cette catégorie : elle est utilisée par au moins un événement."}`
 
 ---
 

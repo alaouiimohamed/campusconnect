@@ -73,3 +73,15 @@ class CategorieDetailView(generics.RetrieveUpdateDestroyAPIView):
         if self.request.method in ("PUT", "PATCH", "DELETE"):
             return [IsAuthenticated(), EstAdministrateur()]
         return [AllowAny()]
+
+    def destroy(self, request, *args, **kwargs):
+        categorie = self.get_object()
+        if categorie.evenements.exists():
+            return Response(
+                {
+                    "detail": "Impossible de supprimer cette catégorie : "
+                    "elle est utilisée par au moins un événement."
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        return super().destroy(request, *args, **kwargs)
