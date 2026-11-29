@@ -1,36 +1,25 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 import App from "../App";
+import { validateEvent } from "../components/event/eventValidation";
 import { getRefreshToken, setTokens } from "../services/session";
+import {
+  CATEGORIES,
+  DEBUT,
+  FIN,
+  fieldError,
+  session,
+  setDate,
+  waitForCategories,
+} from "../test/eventForm";
 import { ETUDIANT, ORGANISATEUR, PROFESSEUR, callsTo, mockApi } from "../test/mockApi";
-import { validateEvent } from "./eventValidation";
 
 const PAGE = "/organisateur/evenements/nouveau";
 const TITLE = { level: 1, name: "Créer un événement" };
 const DRAFT = "Enregistrer le brouillon";
 const SUBMIT = "Soumettre pour validation";
-
-const CATEGORIES = [
-  { id: 2, nom: "Atelier", description: "", abrv: "ATEL" },
-  { id: 1, nom: "Conférence", description: "", abrv: "CONF" },
-];
-
-// Dates toujours dans le futur, quel que soit le jour où les tests tournent.
-const YEAR = new Date().getFullYear() + 1;
-const DEBUT = `${YEAR}-12-15T09:00`;
-const FIN = `${YEAR}-12-15T17:00`;
-
-function session(user) {
-  return {
-    "POST /api/auth/refresh/": {
-      status: 200,
-      body: { access: "access-1", refresh: "refresh-1" },
-    },
-    "GET /api/auth/me/": { status: 200, body: user },
-  };
-}
 
 function setup({
   user = ORGANISATEUR,
@@ -49,17 +38,6 @@ function setup({
   });
   render(<RouterProvider router={router} />);
   return { fetchSpy, user: userEv, router };
-}
-
-async function waitForCategories() {
-  await waitFor(() =>
-    expect(screen.getByRole("option", { name: "Conférence" })).toBeInTheDocument(),
-  );
-}
-
-/** Le champ datetime-local se remplit d'un coup (la saisie caractère par caractère n'est pas gérée par jsdom). */
-function setDate(label, value) {
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
 
 async function fillForm(user, overrides = {}) {
@@ -87,13 +65,6 @@ async function fillForm(user, overrides = {}) {
   if (values.capacite) {
     await user.type(screen.getByLabelText("Capacité (places) *"), values.capacite);
   }
-}
-
-function fieldError(label) {
-  const field = screen.getByLabelText(label);
-  const ids = (field.getAttribute("aria-describedby") ?? "").split(" ");
-  const error = ids.map((id) => document.getElementById(id)).find(Boolean);
-  return error?.textContent;
 }
 
 describe("CreateEventPage – affichage", () => {

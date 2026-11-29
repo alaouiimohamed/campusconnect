@@ -102,6 +102,24 @@
   padding: var(--space-6);
 }
 
+/* Groupe des champs : désactivé en bloc quand l'événement est en lecture seule */
+.event-form__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+/* Lecture seule : texte noir conservé (pas de gris pâle illisible) */
+.event-form__fields:disabled .field__input {
+  color: var(--color-text);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
 .event-form__section-title {
   margin-top: var(--space-2);
   font-size: var(--font-size-xl);
