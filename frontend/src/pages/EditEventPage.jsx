@@ -78,8 +78,10 @@ function StatusCard({ statut }) {
  * ORGANISATEUR ou PROFESSEUR). Charge l'événement, pré-remplit le formulaire
  * de l'US07 et envoie un PATCH avec les seuls champs modifiés et le statut
  * choisi (BROUILLON ou EN_ATTENTE).
- * - PUBLIE ou COMPLET : bandeau, l'événement repassera en validation ;
+ * - PUBLIE ou COMPLET : bandeau, l'événement repassera en validation, et
+ *   seul « Soumettre pour validation » est proposé ;
  * - EN_COURS, TERMINE ou ANNULE : formulaire en lecture seule.
+ * Un lien « Annuler » revient à /organisateur sans rien envoyer.
  * Après un succès, retour vers /organisateur avec l'état
  * { eventUpdated: statut }, qui y affiche le message de succès.
  */
@@ -179,6 +181,10 @@ export default function EditEventPage() {
         initialValues={initialValues}
         validationOptions={{ initialDateDebut: initialValues.date_debut }}
         readOnly={Boolean(lockedLabel)}
+        // Publié ou complet : toute modification repasse en validation,
+        // « Enregistrer le brouillon » n'aurait pas de sens.
+        allowDraft={!A_REVALIDER.includes(evenement.statut)}
+        cancelTo="/organisateur"
         messages={MESSAGES}
         aside={<StatusCard statut={evenement.statut} />}
       />

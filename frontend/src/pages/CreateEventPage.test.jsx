@@ -88,6 +88,7 @@ describe("CreateEventPage – affichage", () => {
     expect(screen.queryByLabelText(/photo/i)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: DRAFT })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: SUBMIT })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Annuler" })).not.toBeInTheDocument();
     expect(screen.getByText("0 champ obligatoire sur 7 complété")).toBeInTheDocument();
 
     const preview = screen.getByTestId("event-preview");

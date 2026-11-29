@@ -169,6 +169,14 @@
   cursor: pointer;
 }
 
+/* Lien « Annuler » présenté comme le bouton secondaire */
+a.event-form__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
 .event-form__button--secondary {
   border: 1px solid var(--color-border);
   background-color: var(--color-bg);

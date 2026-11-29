@@ -93,6 +93,9 @@ export function EventPage({ title, intro = true, children }) {
  * - `initialValues` pré-remplit le formulaire (modification).
  * - `validationOptions` est passé à validateEvent (date de début enregistrée).
  * - `readOnly` affiche les champs sans permettre de les modifier ni d'envoyer.
+ * - `allowDraft` à false masque « Enregistrer le brouillon » (événement
+ *   publié ou complet : toute modification repasse en validation).
+ * - `cancelTo` ajoute un lien « Annuler » vers ce chemin, sans rien envoyer.
  * - `aside` s'affiche sous l'aperçu.
  */
 export default function EventForm({
@@ -100,6 +103,8 @@ export default function EventForm({
   initialValues = EMPTY_VALUES,
   validationOptions,
   readOnly = false,
+  allowDraft = true,
+  cancelTo,
   messages,
   aside,
 }) {
@@ -315,18 +320,28 @@ export default function EventForm({
 
           {!readOnly && (
             <div className="event-form__actions">
-              <button
-                type="submit"
-                name="statut"
-                value="BROUILLON"
-                className="event-form__button event-form__button--secondary"
-                disabled={submitting !== null}
-                aria-busy={submitting === "BROUILLON" || undefined}
-              >
-                {submitting === "BROUILLON"
-                  ? "Enregistrement en cours…"
-                  : "Enregistrer le brouillon"}
-              </button>
+              {cancelTo && (
+                <Link
+                  className="event-form__button event-form__button--secondary"
+                  to={cancelTo}
+                >
+                  Annuler
+                </Link>
+              )}
+              {allowDraft && (
+                <button
+                  type="submit"
+                  name="statut"
+                  value="BROUILLON"
+                  className="event-form__button event-form__button--secondary"
+                  disabled={submitting !== null}
+                  aria-busy={submitting === "BROUILLON" || undefined}
+                >
+                  {submitting === "BROUILLON"
+                    ? "Enregistrement en cours…"
+                    : "Enregistrer le brouillon"}
+                </button>
+              )}
               <button
                 type="submit"
                 name="statut"

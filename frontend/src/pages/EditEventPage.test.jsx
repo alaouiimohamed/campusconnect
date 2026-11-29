@@ -199,23 +199,76 @@ describe("EditEventPage – envoi", () => {
   });
 });
 
+describe("EditEventPage – Annuler", () => {
+  it("revient à /organisateur sans rien envoyer, même après une modification", async () => {
+    const { user, fetchSpy, router } = setup({
+      update: { status: 200, body: evenement() },
+    });
+    await waitForForm();
+
+    const titre = screen.getByLabelText("Titre *");
+    await user.clear(titre);
+    await user.type(titre, "Titre abandonné");
+    await user.click(screen.getByRole("link", { name: "Annuler" }));
+
+    expect(await screen.findByText("Bonjour Youssef")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/organisateur");
+    expect(patchCalls(fetchSpy)).toHaveLength(0);
+    // Pas de message de succès : rien n'a été enregistré.
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("n'apparaît pas en lecture seule", async () => {
+    setup({ load: { status: 200, body: evenement({ statut: "TERMINE" }) } });
+    await waitForForm();
+
+    expect(screen.queryByRole("link", { name: "Annuler" })).not.toBeInTheDocument();
+  });
+});
+
 describe("EditEventPage – statuts", () => {
   it.each(["PUBLIE", "COMPLET"])(
-    "%s : bandeau de revalidation, et retour EN_ATTENTE annoncé",
+    "%s : bandeau de revalidation, seul « Soumettre pour validation » est proposé",
     async (statut) => {
-      const { user } = setup({
+      const { user, fetchSpy } = setup({
         load: { status: 200, body: evenement({ statut }) },
-        // L'API force EN_ATTENTE, même pour « Enregistrer le brouillon ».
         update: { status: 200, body: evenement({ statut: "EN_ATTENTE" }) },
       });
       await waitForForm();
 
       expect(screen.getByText(REVALIDATION)).toBeInTheDocument();
-      await user.click(screen.getByRole("button", { name: DRAFT }));
+      expect(screen.queryByRole("button", { name: DRAFT })).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: SUBMIT }));
 
       expect(await screen.findByRole("status")).toHaveTextContent(
         "l'événement a été soumis pour validation",
       );
+      expect(patchCalls(fetchSpy)[0].body).toEqual({ statut: "EN_ATTENTE" });
+    },
+  );
+
+  it("PUBLIE : la touche Entrée soumet pour validation (pas de brouillon)", async () => {
+    const { user, fetchSpy } = setup({
+      load: { status: 200, body: evenement({ statut: "PUBLIE" }) },
+      update: { status: 200, body: evenement({ statut: "EN_ATTENTE" }) },
+    });
+    await waitForForm();
+
+    await user.type(screen.getByLabelText("Lieu *"), "{Enter}");
+
+    await waitFor(() => expect(patchCalls(fetchSpy)).toHaveLength(1));
+    expect(patchCalls(fetchSpy)[0].body.statut).toBe("EN_ATTENTE");
+  });
+
+  it.each(["BROUILLON", "EN_ATTENTE"])(
+    "%s : les deux boutons et « Annuler » sont proposés",
+    async (statut) => {
+      setup({ load: { status: 200, body: evenement({ statut }) } });
+      await waitForForm();
+
+      expect(screen.getByRole("link", { name: "Annuler" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: DRAFT })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: SUBMIT })).toBeInTheDocument();
     },
   );
 
