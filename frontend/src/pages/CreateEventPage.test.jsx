@@ -4,21 +4,13 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 import App from "../App";
 import { getRefreshToken, setTokens } from "../services/session";
-import { ETUDIANT, ORGANISATEUR, callsTo, mockApi } from "../test/mockApi";
+import { ETUDIANT, ORGANISATEUR, PROFESSEUR, callsTo, mockApi } from "../test/mockApi";
 import { validateEvent } from "./eventValidation";
 
 const PAGE = "/organisateur/evenements/nouveau";
 const TITLE = { level: 1, name: "Créer un événement" };
 const DRAFT = "Enregistrer le brouillon";
 const SUBMIT = "Soumettre pour validation";
-
-const PROFESSEUR = {
-  id: 3,
-  first_name: "Karim",
-  last_name: "Idrissi",
-  email: "k.idrissi@usms.ac.ma",
-  role: "PROFESSEUR",
-};
 
 const CATEGORIES = [
   { id: 2, nom: "Atelier", description: "", abrv: "ATEL" },
@@ -306,8 +298,8 @@ describe("CreateEventPage – envoi", () => {
     );
   });
 
-  it("un professeur peut aussi créer un événement", async () => {
-    const { user, fetchSpy } = setup({
+  it("un professeur crée un événement et revient à /organisateur", async () => {
+    const { user, fetchSpy, router } = setup({
       user: PROFESSEUR,
       create: { status: 201, body: { id: 9, statut: "BROUILLON" } },
     });
@@ -316,9 +308,12 @@ describe("CreateEventPage – envoi", () => {
     await fillForm(user);
     await user.click(screen.getByRole("button", { name: DRAFT }));
 
-    await waitFor(() =>
-      expect(callsTo(fetchSpy, "POST /api/evenements/")).toHaveLength(1),
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Votre brouillon a été enregistré.",
     );
+    expect(router.state.location.pathname).toBe("/organisateur");
+    expect(screen.getByText("Bonjour Karim")).toBeInTheDocument();
+    expect(callsTo(fetchSpy, "POST /api/evenements/")).toHaveLength(1);
   });
 
   it("affiche les erreurs 400 de l'API sous chaque champ", async () => {
