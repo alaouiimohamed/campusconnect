@@ -55,6 +55,14 @@ export const ORGANISATEUR = {
   role: "ORGANISATEUR",
 };
 
+export const PROFESSEUR = {
+  id: 3,
+  first_name: "Karim",
+  last_name: "Idrissi",
+  email: "k.idrissi@usms.ac.ma",
+  role: "PROFESSEUR",
+};
+
 export const TOKEN_NOT_VALID = {
   status: 401,
   body: { detail: "Token is invalid", code: "token_not_valid" },

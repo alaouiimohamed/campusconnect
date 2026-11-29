@@ -21,6 +21,9 @@
   /* Couleurs sémantiques */
   --color-text: var(--color-dark);
   --color-text-muted: #4a4a4a;
+  /* Exemples dans les champs vides : nettement plus clair que le texte saisi,
+     contraste 4,88:1 sur --color-bg (fond des champs), 5,33:1 sur blanc */
+  --color-placeholder: #6b6b6b;
   --color-success: var(--color-primary);
   /* Rouge d'erreur – décision en attente (docs/design-tokens.md, section 7) */
   --color-danger: #b42318;
@@ -86,4 +89,7 @@
   /* Carte d'inscription : assez large pour deux champs mot de passe côte à côte */
   --auth-card-max-width: 46rem;
   --status-dot-size: 0.625rem;
+  /* Pages de l'espace organisateur : formulaire + colonne d'aperçu */
+  --page-max-width: 72rem;
+  --preview-column-width: 24rem;
 }
