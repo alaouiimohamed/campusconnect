@@ -21,16 +21,11 @@ def ajouter_categories(apps, schema_editor):
         )
 
 
-def supprimer_categories(apps, schema_editor):
-    categorie = apps.get_model("core", "Categorie")
-    categorie.objects.filter(nom__in=[nom for nom, _ in DEFAULT_CATEGORIES]).delete()
-
-
 class Migration(migrations.Migration):
     dependencies = [
         ("core", "0003_organisateur_organisation"),
     ]
 
     operations = [
-        migrations.RunPython(ajouter_categories, supprimer_categories),
+        migrations.RunPython(ajouter_categories, migrations.RunPython.noop),
     ]
