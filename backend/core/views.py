@@ -14,6 +14,8 @@ from .permissions import (
     EstOrganisateurProprietaire,
 )
 from .serializers import (
+    STATUTS_A_REVALIDER,
+    STATUTS_PUBLICS,
     CategorieSerializer,
     EvenementCreateSerializer,
     EvenementUpdateSerializer,
@@ -63,14 +65,13 @@ class EvenementCreateView(generics.CreateAPIView):
 EVENEMENT_INTROUVABLE = "Événement introuvable."
 
 # Statuts dans lesquels l'organisateur peut encore modifier son événement
-# (un événement PUBLIE modifié repasse EN_ATTENTE, voir le serializer).
+# (un événement PUBLIE ou COMPLET modifié repasse EN_ATTENTE, voir le serializer).
 STATUTS_MODIFIABLES = (
     Evenement.Statut.BROUILLON,
     Evenement.Statut.EN_ATTENTE,
-    Evenement.Statut.PUBLIE,
+    *STATUTS_A_REVALIDER,
 )
 LIBELLES_NON_MODIFIABLES = {
-    Evenement.Statut.COMPLET: "complet",
     Evenement.Statut.EN_COURS: "en cours",
     Evenement.Statut.TERMINE: "terminé",
     Evenement.Statut.ANNULE: "annulé",
@@ -80,10 +81,11 @@ LIBELLES_NON_MODIFIABLES = {
 class EvenementDetailView(generics.RetrieveUpdateAPIView):
     """GET et PATCH /api/evenements/<id>/ (US08).
 
-    GET : un événement PUBLIE est visible par tous ; sinon, seul son
-    organisateur le voit (404 pour les autres, pour ne pas révéler un
-    brouillon). PATCH : réservé à l'organisateur de l'événement (401 sans
-    jeton, 404 si absent, 403 sinon). PUT n'est pas proposé.
+    GET : un événement PUBLIE, COMPLET, EN_COURS ou TERMINE est visible par
+    tous ; BROUILLON, EN_ATTENTE et ANNULE ne sont visibles que par son
+    organisateur (404 pour les autres, pour ne pas révéler un brouillon).
+    PATCH : réservé à l'organisateur de l'événement (401 sans jeton, 404 si
+    absent, 403 sinon). PUT n'est pas proposé.
     """
 
     serializer_class = EvenementUpdateSerializer
@@ -109,7 +111,7 @@ class EvenementDetailView(generics.RetrieveUpdateAPIView):
         user = self.request.user
         if (
             self.request.method != "PATCH"
-            and evenement.statut != Evenement.Statut.PUBLIE
+            and evenement.statut not in STATUTS_PUBLICS
             and evenement.organisateur_id != user.pk
         ):
             raise NotFound(EVENEMENT_INTROUVABLE)

@@ -126,8 +126,8 @@ def test_get_brouillon_par_son_organisateur(organisateur, brouillon, categories)
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("statut", [Statut.BROUILLON, Statut.EN_ATTENTE])
-def test_get_non_publie_invisible_pour_les_autres(
+@pytest.mark.parametrize("statut", [Statut.BROUILLON, Statut.EN_ATTENTE, Statut.ANNULE])
+def test_get_non_public_invisible_pour_les_autres(
     autre_organisateur, organisateur, categories, statut
 ):
     evenement = creer_evenement(organisateur, categories, statut=statut)
@@ -139,13 +139,29 @@ def test_get_non_publie_invisible_pour_les_autres(
 
 
 @pytest.mark.django_db
-def test_get_publie_visible_par_tous(organisateur, categories):
-    evenement = creer_evenement(organisateur, categories, statut=Statut.PUBLIE)
+@pytest.mark.parametrize("statut", [Statut.BROUILLON, Statut.EN_ATTENTE, Statut.ANNULE])
+def test_get_non_public_visible_par_son_organisateur(organisateur, categories, statut):
+    evenement = creer_evenement(organisateur, categories, statut=statut)
 
-    response = client_pour().get(url(evenement.id))
+    response = client_pour(organisateur).get(url(evenement.id))
 
     assert response.status_code == 200
-    assert response.json()["statut"] == "PUBLIE"
+    assert response.json()["statut"] == statut
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "statut", [Statut.PUBLIE, Statut.COMPLET, Statut.EN_COURS, Statut.TERMINE]
+)
+def test_get_public_visible_par_tous(
+    organisateur, autre_organisateur, categories, statut
+):
+    evenement = creer_evenement(organisateur, categories, statut=statut)
+
+    for client in (client_pour(), client_pour(autre_organisateur)):
+        response = client.get(url(evenement.id))
+        assert response.status_code == 200
+        assert response.json()["statut"] == statut
 
 
 @pytest.mark.django_db
@@ -252,8 +268,9 @@ def test_organisateur_du_corps_ignore(organisateur, autre_organisateur, brouillo
 
 
 @pytest.mark.django_db
-def test_publie_modifie_repasse_en_attente(organisateur, categories):
-    evenement = creer_evenement(organisateur, categories, statut=Statut.PUBLIE)
+@pytest.mark.parametrize("statut", [Statut.PUBLIE, Statut.COMPLET])
+def test_publie_ou_complet_modifie_repasse_en_attente(organisateur, categories, statut):
+    evenement = creer_evenement(organisateur, categories, statut=statut)
 
     response = modifier(organisateur, evenement, {"lieu": "Salle 3, FPK"})
 
@@ -265,13 +282,21 @@ def test_publie_modifie_repasse_en_attente(organisateur, categories):
 
 
 @pytest.mark.django_db
-def test_publie_peut_repasser_en_brouillon(organisateur, categories):
-    evenement = creer_evenement(organisateur, categories, statut=Statut.PUBLIE)
+@pytest.mark.parametrize("statut", [Statut.PUBLIE, Statut.COMPLET])
+def test_publie_ou_complet_repasse_en_attente_meme_si_brouillon_demande(
+    organisateur, categories, statut
+):
+    evenement = creer_evenement(organisateur, categories, statut=statut)
 
-    response = modifier(organisateur, evenement, {"statut": "BROUILLON"})
+    response = modifier(
+        organisateur, evenement, {"titre": "Nouveau titre", "statut": "BROUILLON"}
+    )
 
     assert response.status_code == 200
-    assert response.json()["statut"] == "BROUILLON"
+    assert response.json()["statut"] == "EN_ATTENTE"
+    evenement.refresh_from_db()
+    assert evenement.statut == Statut.EN_ATTENTE
+    assert evenement.titre == "Nouveau titre"
 
 
 @pytest.mark.django_db
@@ -314,7 +339,6 @@ def test_statut_demande_refuse(organisateur, brouillon, statut):
     [
         (Statut.TERMINE, "terminé"),
         (Statut.ANNULE, "annulé"),
-        (Statut.COMPLET, "complet"),
         (Statut.EN_COURS, "en cours"),
     ],
 )

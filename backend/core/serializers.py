@@ -8,6 +8,19 @@ from .models import Categorie, Evenement, Inscription
 # Seul l'administrateur publie un événement (PUBLIE).
 STATUTS_CREATION = [Evenement.Statut.BROUILLON, Evenement.Statut.EN_ATTENTE]
 
+# Statuts visibles par tous (GET /api/evenements/<id>/, US08) ; les autres
+# (BROUILLON, EN_ATTENTE, ANNULE) sont réservés à l'organisateur.
+STATUTS_PUBLICS = (
+    Evenement.Statut.PUBLIE,
+    Evenement.Statut.COMPLET,
+    Evenement.Statut.EN_COURS,
+    Evenement.Statut.TERMINE,
+)
+
+# Événements validés par l'administration : toute modification les renvoie
+# en EN_ATTENTE pour une nouvelle validation (US08).
+STATUTS_A_REVALIDER = (Evenement.Statut.PUBLIE, Evenement.Statut.COMPLET)
+
 MESSAGES_TEXTE = {
     "required": "Ce champ est obligatoire.",
     "blank": "Ce champ ne peut pas être vide.",
@@ -210,8 +223,9 @@ class EvenementUpdateSerializer(EvenementCreateSerializer):
         return attrs
 
     def update(self, instance, validated_data):
-        # Un événement publié modifié doit être revalidé par l'administration :
-        # il repasse EN_ATTENTE, sauf si la requête demande BROUILLON.
-        if instance.statut == Evenement.Statut.PUBLIE and validated_data:
-            validated_data.setdefault("statut", Evenement.Statut.EN_ATTENTE)
+        # Un événement publié ou complet modifié doit être revalidé par
+        # l'administration : il repasse toujours EN_ATTENTE, même si la
+        # requête demande BROUILLON.
+        if instance.statut in STATUTS_A_REVALIDER and validated_data:
+            validated_data["statut"] = Evenement.Statut.EN_ATTENTE
         return super().update(instance, validated_data)
