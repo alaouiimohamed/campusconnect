@@ -12,7 +12,7 @@ Base : `http://localhost:8000/api/` en local. Toutes les requêtes et réponses 
 | POST | `/api/auth/logout/` | Non | Déconnexion : jeton de rafraîchissement en liste noire (US02) |
 | GET | `/api/auth/me/` | **Oui** | Utilisateur connecté (US02) |
 | POST | `/api/evenements/` | **Oui** (ORGANISATEUR, PROFESSEUR) | Création d'un événement (US07) |
-| GET | `/api/evenements/<id>/` | Non si publié, sinon **Oui** (organisateur de l'événement) | Détail d'un événement (US08) |
+| GET | `/api/evenements/<id>/` | Non si public (`PUBLIE`, `COMPLET`, `EN_COURS`, `TERMINE`), sinon **Oui** (organisateur de l'événement) | Détail d'un événement (US08) |
 | PATCH | `/api/evenements/<id>/` | **Oui** (organisateur de l'événement) | Modification d'un événement (US08) |
 | GET | `/api/categories/` | Non | Liste des catégories |
 | POST | `/api/categories/` | **Oui** (ADMIN) | Créer une catégorie (US15) |
@@ -590,10 +590,13 @@ Rôle `ETUDIANT` ou `ADMIN` :
 
 ## GET `/api/evenements/<id>/` – Détail d'un événement (US08)
 
-- Un événement `PUBLIE` est visible par tous, sans authentification.
-- Dans tout autre statut (`BROUILLON`, `EN_ATTENTE`…), seul son **organisateur** le voit. Pour
-  les autres utilisateurs, connectés ou non, la réponse est `404` : l'existence d'un brouillon
-  n'est pas révélée.
+| Statut | Visible par |
+|---|---|
+| `PUBLIE`, `COMPLET`, `EN_COURS`, `TERMINE` | Tout le monde, sans authentification |
+| `BROUILLON`, `EN_ATTENTE`, `ANNULE` | Son **organisateur** uniquement |
+
+Pour les autres utilisateurs, connectés ou non, un événement réservé à son organisateur répond
+`404` : son existence n'est pas révélée.
 
 ### `200 OK`
 
@@ -601,7 +604,8 @@ Même corps que la réponse `201` de `POST /api/evenements/`.
 
 ### `404 Not Found`
 
-Identifiant inexistant, ou événement non publié d'un autre organisateur :
+Identifiant inexistant, ou événement `BROUILLON`, `EN_ATTENTE` ou `ANNULE` d'un autre
+organisateur :
 
 ```json
 { "detail": "Événement introuvable." }
@@ -628,8 +632,8 @@ Règles :
   | Statut actuel | Modification |
   |---|---|
   | `BROUILLON`, `EN_ATTENTE` | Acceptée |
-  | `PUBLIE` | Acceptée ; l'événement **repasse `EN_ATTENTE`** (l'administration doit le revalider), ou `BROUILLON` si la requête le demande |
-  | `COMPLET`, `EN_COURS`, `TERMINE`, `ANNULE` | Refusée (`400`) |
+  | `PUBLIE`, `COMPLET` | Acceptée ; l'événement **repasse toujours `EN_ATTENTE`** (l'administration doit le revalider), même si la requête envoie `"statut": "BROUILLON"` |
+  | `EN_COURS`, `TERMINE`, `ANNULE` | Refusée (`400`) |
 
 - `statut` dans la requête : `BROUILLON` ou `EN_ATTENTE` seulement ;
 - `capacite` ne peut pas descendre sous le nombre d'inscriptions **confirmées** (les inscriptions
@@ -652,7 +656,7 @@ Content-Type: application/json
 ### `200 OK`
 
 L'événement complet, même corps que la réponse `201` de `POST /api/evenements/`. Pour un
-événement qui était publié, `statut` vaut alors `EN_ATTENTE`.
+événement qui était publié ou complet, `statut` vaut alors `EN_ATTENTE`.
 
 ### `400 Bad Request`
 
@@ -663,7 +667,7 @@ Mêmes messages par champ qu'à la création, plus :
 | Capacité sous les inscriptions confirmées | `{"capacite": ["La capacité ne peut pas être inférieure au nombre d'inscriptions confirmées (3)."]}` |
 | Événement terminé | `{"detail": "Cet événement est terminé : il ne peut plus être modifié."}` |
 | Événement annulé | `{"detail": "Cet événement est annulé : il ne peut plus être modifié."}` |
-| Événement complet ou en cours | `{"detail": "Cet événement est complet : il ne peut plus être modifié."}` (ou « en cours ») |
+| Événement en cours | `{"detail": "Cet événement est en cours : il ne peut plus être modifié."}` |
 
 ### `401 Unauthorized`
 
