@@ -5,13 +5,13 @@
 > Elles sont à remplacer par les fichiers originaux de Salma, **sous le même
 > nom**, sans autre modification du code.
 
-| Fichier                    | Contenu                                     | Utilisation                                         |
-| -------------------------- | ------------------------------------------- | --------------------------------------------------- |
-| `logo-synapse.png`         | Logo Synapse, pour fonds clairs             | Réservé aux fonds clairs (pas encore utilisé)       |
-| `logo-synapse-inverse.png` | Logo Synapse, version claire pour fond teal | `AuthPanel.jsx` (hauteur minimale 56 px)            |
-| `campus-fpk.jpg`           | Photo du campus FPK                         | `AuthPanel.jsx`, photo « Campus FPK »               |
-| `logo-fpk.png`             | Logo de la FPK                              | `AuthPanel.jsx`, logos partenaires (sur fond blanc) |
-| `logo-usms.png`            | Logo de l'USMS                              | `AuthPanel.jsx`, logos partenaires (sur fond blanc) |
+| Fichier                    | Contenu                                     | Utilisation                                                                                 |
+| -------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `logo-synapse.png`         | Logo Synapse, pour fonds clairs             | Réservé aux fonds clairs (pas encore utilisé)                                               |
+| `logo-synapse-inverse.png` | Logo Synapse, version claire pour fond teal | `AuthPanel.jsx` (hauteur minimale 56 px)                                                    |
+| `campus-fpk.jpg`           | Photo du campus FPK                         | `AuthPanel.jsx`, photo « Campus FPK » ; `CreateEventPage.jsx`, image par défaut de l'aperçu |
+| `logo-fpk.png`             | Logo de la FPK                              | `AuthPanel.jsx`, logos partenaires (sur fond blanc)                                         |
+| `logo-usms.png`            | Logo de l'USMS                              | `AuthPanel.jsx`, logos partenaires (sur fond blanc)                                         |
 
 Règles :
 
