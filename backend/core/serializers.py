@@ -1,12 +1,25 @@
 from django.utils import timezone
 from rest_framework import serializers
 
-from .models import Categorie, Evenement
+from .models import Categorie, Evenement, Inscription
 
 # Statuts qu'un organisateur peut choisir à la création :
 # « Enregistrer le brouillon » ou « Soumettre pour validation ».
 # Seul l'administrateur publie un événement (PUBLIE).
 STATUTS_CREATION = [Evenement.Statut.BROUILLON, Evenement.Statut.EN_ATTENTE]
+
+# Statuts visibles par tous (GET /api/evenements/<id>/, US08) ; les autres
+# (BROUILLON, EN_ATTENTE, ANNULE) sont réservés à l'organisateur.
+STATUTS_PUBLICS = (
+    Evenement.Statut.PUBLIE,
+    Evenement.Statut.COMPLET,
+    Evenement.Statut.EN_COURS,
+    Evenement.Statut.TERMINE,
+)
+
+# Événements validés par l'administration : toute modification les renvoie
+# en EN_ATTENTE pour une nouvelle validation (US08).
+STATUTS_A_REVALIDER = (Evenement.Statut.PUBLIE, Evenement.Statut.COMPLET)
 
 MESSAGES_TEXTE = {
     "required": "Ce champ est obligatoire.",
@@ -176,3 +189,43 @@ class EvenementCreateSerializer(serializers.ModelSerializer):
         ).data
         data["organisateur"] = _organisateur(instance.organisateur)
         return data
+
+
+class EvenementUpdateSerializer(EvenementCreateSerializer):
+    """Modification partielle d'un événement (US08), toujours en partial=True.
+
+    Mêmes règles qu'à la création, appliquées aux seuls champs envoyés et
+    comparées aux valeurs déjà enregistrées (dates, capacité). L'organisateur
+    reste en lecture seule : il n'est jamais modifié par la requête.
+    """
+
+    def validate(self, attrs):
+        evenement = self.instance
+        if "date_debut" in attrs or "date_fin" in attrs:
+            debut = attrs.get("date_debut", evenement.date_debut)
+            fin = attrs.get("date_fin", evenement.date_fin)
+            if debut and fin and fin <= debut:
+                raise serializers.ValidationError(
+                    {"date_fin": "La date de fin doit être après la date de début."}
+                )
+
+        if "capacite" in attrs:
+            confirmees = evenement.inscriptions.filter(
+                statut=Inscription.Statut.CONFIRMEE
+            ).count()
+            if attrs["capacite"] < confirmees:
+                raise serializers.ValidationError(
+                    {
+                        "capacite": "La capacité ne peut pas être inférieure au "
+                        f"nombre d'inscriptions confirmées ({confirmees})."
+                    }
+                )
+        return attrs
+
+    def update(self, instance, validated_data):
+        # Un événement publié ou complet modifié doit être revalidé par
+        # l'administration : il repasse toujours EN_ATTENTE, même si la
+        # requête demande BROUILLON.
+        if instance.statut in STATUTS_A_REVALIDER and validated_data:
+            validated_data["statut"] = Evenement.Statut.EN_ATTENTE
+        return super().update(instance, validated_data)
