@@ -223,6 +223,33 @@ describe("CreateEventPage – validation avant l'envoi", () => {
 
     expect(fieldError("Titre *")).toBeUndefined();
   });
+
+  it("placeholders « Ex. … » : un champ vide avec placeholder reste invalide", async () => {
+    const { user, fetchSpy } = setup({ create: { status: 201, body: {} } });
+    expect(await screen.findByRole("heading", TITLE)).toBeInTheDocument();
+
+    for (const [label, placeholder] of [
+      ["Titre *", "Ex. Atelier IA générative"],
+      ["Description *", "Ex. Programme, intervenants, public visé…"],
+      ["Lieu *", "Ex. Salle 3, FPK"],
+      ["Capacité (places) *", "Ex. 40"],
+    ]) {
+      expect(screen.getByLabelText(label)).toHaveAttribute("placeholder", placeholder);
+    }
+
+    // Tout est rempli sauf la capacité, qui n'affiche que son exemple.
+    await fillForm(user, { capacite: "" });
+    const capacite = screen.getByLabelText("Capacité (places) *");
+    expect(capacite).toHaveValue(null);
+    await user.click(screen.getByRole("button", { name: SUBMIT }));
+
+    expect(fieldError("Capacité (places) *")).toBe(
+      "Erreur : La capacité est obligatoire.",
+    );
+    expect(capacite).toHaveAttribute("aria-invalid", "true");
+    expect(capacite).toHaveFocus();
+    expect(callsTo(fetchSpy, "POST /api/evenements/")).toHaveLength(0);
+  });
 });
 
 describe("validateEvent", () => {

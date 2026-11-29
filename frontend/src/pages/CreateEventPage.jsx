@@ -256,7 +256,7 @@ export default function CreateEventPage() {
             {...fieldProps("description")}
             as="textarea"
             label={<RequiredLabel>Description</RequiredLabel>}
-            placeholder="Programme, intervenants, public visé…"
+            placeholder="Ex. Programme, intervenants, public visé…"
             rows={5}
           />
 
@@ -283,7 +283,7 @@ export default function CreateEventPage() {
             {...fieldProps("capacite")}
             type="number"
             label={<RequiredLabel>Capacité (places)</RequiredLabel>}
-            placeholder="40"
+            placeholder="Ex. 40"
             min={1}
             step={1}
             inputMode="numeric"

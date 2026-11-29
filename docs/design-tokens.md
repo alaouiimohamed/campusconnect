@@ -32,6 +32,7 @@ Le logo Synapse contient aussi du bleu et de l'or. Il est utilisé tel quel, san
 | `--color-text` | `var(--color-dark)` | Texte |
 | `--color-success` | `var(--color-primary)` | Succès |
 | `--color-danger` | `#b42318` | Erreur, à confirmer (voir section 7) |
+| `--color-placeholder` | `#6b6b6b` | Exemples (« Ex. … ») dans les champs vides, plus clairs que le texte saisi |
 
 ### À aligner sur le design
 
@@ -94,6 +95,7 @@ Les composants utilisent ces jetons plutôt que `--color-primary` directement : 
 | Blanc sur sable | environ 1,7:1 | **Interdit** : texte noir uniquement |
 | Sable sur noir (thème sombre) | environ 12,7:1 | Très bon |
 | `#b42318` sur blanc | environ 6,5:1 | Bon |
+| `#6b6b6b` (placeholder) sur le fond crème des champs | environ 4,9:1 | Accepté ; les placeholders commencent par « Ex. » pour ne pas ressembler à une valeur saisie |
 
 Autres règles d'accessibilité :
 - Cible tactile minimale : 44 px de côté.
