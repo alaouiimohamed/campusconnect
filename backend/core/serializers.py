@@ -71,9 +71,7 @@ class CategorieSerializer(serializers.ModelSerializer):
         if self.instance is not None:
             categories = categories.exclude(pk=self.instance.pk)
         if categories.exists():
-            raise serializers.ValidationError(
-                "Une catégorie existe déjà avec ce nom."
-            )
+            raise serializers.ValidationError("Une catégorie existe déjà avec ce nom.")
         return nom
 
 

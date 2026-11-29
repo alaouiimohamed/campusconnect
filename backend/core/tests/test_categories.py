@@ -147,9 +147,7 @@ def test_non_administrateur_ne_peut_pas_modifier_ni_supprimer():
     categorie = Categorie.objects.get(nom="Culture")
     detail_url = f"{URL}{categorie.pk}/"
 
-    modification = client_pour(user).patch(
-        detail_url, {"nom": "Autre"}, format="json"
-    )
+    modification = client_pour(user).patch(detail_url, {"nom": "Autre"}, format="json")
     assert modification.status_code == 403
     assert client_pour(user).delete(detail_url).status_code == 403
     assert Categorie.objects.filter(pk=categorie.pk).exists()
