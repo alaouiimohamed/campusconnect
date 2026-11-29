@@ -24,7 +24,7 @@ export default function App() {
         <Route element={<RequireAuth role="ORGANISATEUR" />}>
           <Route
             path="/organisateur"
-            element={<SpacePage title="Espace organisateur" />}
+            element={<SpacePage title="Espace organisateur" canCreateEvent />}
           />
         </Route>
         <Route element={<RequireAuth role={["ORGANISATEUR", "PROFESSEUR"]} />}>

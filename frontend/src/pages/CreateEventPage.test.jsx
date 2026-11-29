@@ -283,6 +283,11 @@ describe("CreateEventPage – envoi", () => {
       capacite: 40,
       statut: "BROUILLON",
     });
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Votre brouillon a été enregistré.",
+    );
+    // Message lu une seule fois : l'état est retiré de l'historique.
+    await waitFor(() => expect(router.state.location.state).toBeNull());
   });
 
   it("« Soumettre pour validation » envoie le statut EN_ATTENTE", async () => {
@@ -296,6 +301,9 @@ describe("CreateEventPage – envoi", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/organisateur"));
     const [call] = callsTo(fetchSpy, "POST /api/evenements/");
     expect(call.body.statut).toBe("EN_ATTENTE");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Votre événement a été soumis pour validation. L'administrateur le vérifiera avant sa publication.",
+    );
   });
 
   it("un professeur peut aussi créer un événement", async () => {
@@ -393,6 +401,40 @@ describe("CreateEventPage – envoi", () => {
       "Erreur : Impossible de joindre le serveur.",
     );
     expect(screen.getByLabelText("Titre *")).toHaveValue("Atelier IA générative");
+  });
+});
+
+describe("Espace organisateur – bouton « Créer un événement »", () => {
+  function renderAt(entry, user) {
+    setTokens({ access: null, refresh: "refresh-0" });
+    mockApi({
+      ...session(user),
+      "GET /api/categories/": { status: 200, body: CATEGORIES },
+    });
+    const router = createMemoryRouter([{ path: "*", element: <App /> }], {
+      initialEntries: [entry],
+    });
+    render(<RouterProvider router={router} />);
+    return { user: userEvent.setup(), router };
+  }
+
+  it("mène de /organisateur au formulaire", async () => {
+    const { user, router } = renderAt("/organisateur", ORGANISATEUR);
+
+    await user.click(await screen.findByRole("link", { name: "Créer un événement" }));
+
+    expect(await screen.findByRole("heading", TITLE)).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(PAGE);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("n'apparaît pas sur l'accueil étudiant", async () => {
+    renderAt("/accueil", ETUDIANT);
+
+    expect(await screen.findByText("Bonjour Amina")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Créer un événement" }),
+    ).not.toBeInTheDocument();
   });
 });
 
