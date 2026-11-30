@@ -9,6 +9,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .inscriptions import inscrire, places_restantes
 from .models import Categorie, Evenement, Inscription, Organisateur
 from .permissions import (
     EstAdministrateur,
@@ -18,9 +19,7 @@ from .permissions import (
     EstOrganisateurProprietaire,
 )
 from .serializers import (
-    STATUTS_A_REVALIDER,
     STATUTS_CATALOGUE,
-    STATUTS_PUBLICS,
     CategorieSerializer,
     EvenementCreateSerializer,
     EvenementListSerializer,
