@@ -295,13 +295,28 @@ class CategorieDetailView(generics.RetrieveUpdateDestroyAPIView):
         return super().destroy(request, *args, **kwargs)
 
 
+class EvenementEnAttenteListView(generics.ListAPIView):
+    """GET /api/evenements/en-attente/ : liste des événements à valider (US14)."""
+
+    serializer_class = EvenementCreateSerializer
+    permission_classes = [IsAuthenticated, EstAdministrateur]
+
+    def get_queryset(self):
+        return (
+            Evenement.objects.filter(statut=Evenement.Statut.EN_ATTENTE)
+            .select_related("organisateur__user")
+            .prefetch_related("categories")
+            .order_by("date_debut", "id")
+        )
+
+
 class EvenementValidationView(APIView):
     """POST /api/evenements/<id>/validation/ : validation ou refus par l'admin (US14).
 
     Réservé au rôle ADMIN (401 sans jeton, 403 sinon). L'événement doit être
     au statut EN_ATTENTE (400 sinon) :
     - decision="valider" -> statut=PUBLIE, motif_refus=""
-    - decision="refuser" -> statut=REFUSE, motif_refus obligatoire
+    - decision="refuser" -> statut=BROUILLON, motif_refus obligatoire
     """
 
     permission_classes = [IsAuthenticated, EstAdministrateur]
@@ -334,7 +349,7 @@ class EvenementValidationView(APIView):
                 evenement.statut = Evenement.Statut.PUBLIE
                 evenement.motif_refus = ""
             else:
-                evenement.statut = Evenement.Statut.REFUSE
+                evenement.statut = Evenement.Statut.BROUILLON
                 evenement.motif_refus = serializer.validated_data["motif_refus"]
 
             evenement.save(update_fields=["statut", "motif_refus"])

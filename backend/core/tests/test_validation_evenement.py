@@ -68,6 +68,46 @@ def etudiant_user():
     )
 
 
+def test_liste_en_attente_sans_authentification_401(client_api):
+    url = reverse("evenements-en-attente")
+
+    reponse = client_api.get(url)
+
+    assert reponse.status_code == 401
+
+
+@pytest.mark.parametrize("role_fixture", ["organisateur", "etudiant_user"])
+def test_liste_en_attente_non_admin_403(client_api, request, role_fixture):
+    cible = request.getfixturevalue(role_fixture)
+    user = cible.user if isinstance(cible, Organisateur) else cible
+    client_api.force_authenticate(user=user)
+    url = reverse("evenements-en-attente")
+
+    reponse = client_api.get(url)
+
+    assert reponse.status_code == 403
+
+
+def test_liste_en_attente_admin_200(client_api, admin_user, organisateur):
+    evt_attente = _creer_evenement(organisateur, statut=Evenement.Statut.EN_ATTENTE)
+    _creer_evenement(organisateur, statut=Evenement.Statut.BROUILLON)
+    _creer_evenement(organisateur, statut=Evenement.Statut.PUBLIE)
+
+    client_api.force_authenticate(user=admin_user)
+    url = reverse("evenements-en-attente")
+
+    reponse = client_api.get(url)
+
+    assert reponse.status_code == 200
+    items = (
+        reponse.data["results"]
+        if isinstance(reponse.data, dict) and "results" in reponse.data
+        else reponse.data
+    )
+    ids = [item["id"] for item in items]
+    assert ids == [evt_attente.pk]
+
+
 def test_validation_sans_authentification_401(client_api, organisateur):
     evenement = _creer_evenement(organisateur)
     url = reverse("evenement-validation", kwargs={"pk": evenement.pk})
@@ -127,10 +167,10 @@ def test_admin_refuse_evenement_avec_motif(client_api, admin_user, organisateur)
     )
 
     assert reponse.status_code == 200
-    assert reponse.data["statut"] == Evenement.Statut.REFUSE
+    assert reponse.data["statut"] == Evenement.Statut.BROUILLON
     assert reponse.data["motif_refus"] == motif
     evenement.refresh_from_db()
-    assert evenement.statut == Evenement.Statut.REFUSE
+    assert evenement.statut == Evenement.Statut.BROUILLON
     assert evenement.motif_refus == motif
 
 
@@ -188,7 +228,7 @@ def test_admin_peut_consulter_evenement_en_attente(
 def test_resoumission_apres_refus_efface_motif(client_api, organisateur):
     evenement = _creer_evenement(
         organisateur,
-        statut=Evenement.Statut.REFUSE,
+        statut=Evenement.Statut.BROUILLON,
         motif_refus="Capacité trop élevée pour cette salle.",
     )
     client_api.force_authenticate(user=organisateur.user)
@@ -202,7 +242,6 @@ def test_resoumission_apres_refus_efface_motif(client_api, organisateur):
 
     assert reponse.status_code == 200
     assert reponse.data["statut"] == Evenement.Statut.EN_ATTENTE
-
     assert reponse.data.get("motif_refus", "") == ""
     evenement.refresh_from_db()
     assert evenement.motif_refus == ""
