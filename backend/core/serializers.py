@@ -318,13 +318,6 @@ class EvenementListSerializer(serializers.ModelSerializer):
         return _organisateur(obj.organisateur)
 
     def get_places_restantes(self, obj):
-        if obj.statut == Evenement.Statut.COMPLET:
-            return 0
-        if obj.capacite is None:
-            return None
-        confirmees = getattr(obj, "nb_inscrits_confirmes", None)
-        if confirmees is None:
-            confirmees = obj.inscriptions.filter(
-                statut=Inscription.Statut.CONFIRMEE
-            ).count()
-        return max(0, obj.capacite - confirmees)
+        # Même calcul que GET /api/evenements/<id>/ (US09), avec le comptage
+        # annoté par la vue de liste quand il est disponible.
+        return places_restantes(obj, getattr(obj, "nb_inscrits_confirmes", None))

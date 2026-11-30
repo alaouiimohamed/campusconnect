@@ -133,7 +133,7 @@ class TestEvenementCatalogue:
         ev_complet = _creer_evenement(
             organisateur,
             titre="Hackathon",
-            capacite=10,
+            capacite=2,
             statut=Evenement.Statut.COMPLET,
         )
         ev_illimite = _creer_evenement(
@@ -160,6 +160,12 @@ class TestEvenementCatalogue:
         Inscription.objects.create(
             user=u4, evenement=ev_publie, statut=Inscription.Statut.LISTE_ATTENTE
         )
+        Inscription.objects.create(
+            user=u1, evenement=ev_complet, statut=Inscription.Statut.CONFIRMEE
+        )
+        Inscription.objects.create(
+            user=u2, evenement=ev_complet, statut=Inscription.Statut.CONFIRMEE
+        )
 
         response = api_client.get(URL)
 
@@ -168,6 +174,36 @@ class TestEvenementCatalogue:
         assert par_id[ev_publie.id]["places_restantes"] == 8
         assert par_id[ev_complet.id]["places_restantes"] == 0
         assert par_id[ev_illimite.id]["places_restantes"] is None
+
+    def test_complet_capacite_augmentee_meme_places_liste_et_detail(
+        self, api_client, organisateur
+    ):
+        evenement = _creer_evenement(
+            organisateur,
+            titre="Conférence pleine",
+            capacite=2,
+            statut=Evenement.Statut.COMPLET,
+        )
+        for i in range(2):
+            etudiant = User.objects.create_user(
+                email=f"complet{i}@campus.ma", password="Password123!"
+            )
+            Inscription.objects.create(
+                user=etudiant,
+                evenement=evenement,
+                statut=Inscription.Statut.CONFIRMEE,
+            )
+        # La capacité augmente, l'événement reste COMPLET.
+        Evenement.objects.filter(pk=evenement.pk).update(capacite=3)
+
+        liste = api_client.get(URL)
+        detail = api_client.get(f"{URL}{evenement.id}/")
+
+        assert liste.status_code == 200
+        assert detail.status_code == 200
+        par_id = {e["id"]: e for e in liste.data["results"]}
+        assert par_id[evenement.id]["places_restantes"] == 1
+        assert detail.data["places_restantes"] == 1
 
     def test_filtre_par_categorie(self, api_client, organisateur, categories):
         tech, sport = categories
