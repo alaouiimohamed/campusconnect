@@ -3,6 +3,7 @@ import AuthProvider from "./auth/AuthProvider";
 import { ORGANIZER_ROLES } from "./auth/roles";
 import { RedirectIfAuthenticated, RequireAuth } from "./auth/routes";
 import CreateEventPage from "./pages/CreateEventPage";
+import EditEventPage from "./pages/EditEventPage";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import OrganizerRegisterPage from "./pages/OrganizerRegisterPage";
@@ -30,6 +31,10 @@ export default function App() {
           <Route
             path="/organisateur/evenements/nouveau"
             element={<CreateEventPage />}
+          />
+          <Route
+            path="/organisateur/evenements/:id/modifier"
+            element={<EditEventPage />}
           />
         </Route>
       </Routes>
