@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import campusPhoto from "../../assets/campus-fpk.jpg";
+import { capacityLabel as capacityText, filledRatio } from "./capacity";
 import "./EventCard.css";
 
 /** Nombre de piliers de la colonnade de capacité (docs/design-tokens.md, section 4). */
@@ -17,10 +18,6 @@ function shortDate(iso) {
   if (Number.isNaN(date.getTime())) return "";
   const text = dayFormat.format(date);
   return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-function placesLabel(places) {
-  return places > 1 ? `${places} places restantes` : `${places} place restante`;
 }
 
 /**
@@ -101,19 +98,7 @@ export default function EventCard({
  * places restantes calculées par l'API (null : capacité non limitée).
  */
 export function PublishedEventCard({ evenement, headingLevel, ...rest }) {
-  const { id, titre, lieu, date_debut, capacite, places_restantes, statut } = evenement;
-  const complet = statut === "COMPLET" || places_restantes === 0;
-  const limited = Number.isInteger(capacite) && capacite > 0;
-
-  let capacityLabel = "Places non limitées";
-  if (complet) capacityLabel = "Complet";
-  else if (Number.isInteger(places_restantes))
-    capacityLabel = placesLabel(places_restantes);
-
-  let filled = 0;
-  if (complet) filled = 1;
-  else if (limited && Number.isInteger(places_restantes))
-    filled = (capacite - places_restantes) / capacite;
+  const { id, titre, lieu, date_debut } = evenement;
 
   return (
     <EventCard
@@ -123,8 +108,8 @@ export function PublishedEventCard({ evenement, headingLevel, ...rest }) {
       date={shortDate(date_debut)}
       dateTime={date_debut}
       placeWithDate
-      filled={filled}
-      capacityLabel={capacityLabel}
+      filled={filledRatio(evenement)}
+      capacityLabel={capacityText(evenement)}
       to={`/evenements/${id}`}
       headingLevel={headingLevel}
       {...rest}
