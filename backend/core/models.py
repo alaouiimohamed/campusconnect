@@ -162,6 +162,7 @@ class Evenement(models.Model):
         BROUILLON = "BROUILLON", "Brouillon"
         EN_ATTENTE = "EN_ATTENTE", "En attente de validation"
         PUBLIE = "PUBLIE", "Publié"
+        REFUSE = "REFUSE", "Refusé"
         COMPLET = "COMPLET", "Complet"
         EN_COURS = "EN_COURS", "En cours"
         TERMINE = "TERMINE", "Terminé"
@@ -178,6 +179,7 @@ class Evenement(models.Model):
     statut = models.CharField(
         max_length=20, choices=Statut.choices, default=Statut.BROUILLON
     )
+    motif_refus = models.TextField(blank=True)
     organisateur = models.ForeignKey(
         Organisateur, on_delete=models.RESTRICT, related_name="evenements"
     )

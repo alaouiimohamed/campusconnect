@@ -8,6 +8,8 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.models import User
+
 from .inscriptions import inscrire, places_restantes
 from .models import Categorie, Evenement, Inscription, Organisateur
 from .permissions import (
@@ -21,6 +23,7 @@ from .serializers import (
     CategorieSerializer,
     EvenementCreateSerializer,
     EvenementUpdateSerializer,
+    EvenementValidationSerializer,
     InscriptionSerializer,
     MesInscriptionSerializer,
 )
@@ -74,6 +77,7 @@ EVENEMENT_INTROUVABLE = "Événement introuvable."
 STATUTS_MODIFIABLES = (
     Evenement.Statut.BROUILLON,
     Evenement.Statut.EN_ATTENTE,
+    Evenement.Statut.REFUSE,
     *STATUTS_A_REVALIDER,
 )
 LIBELLES_NON_MODIFIABLES = {
@@ -114,10 +118,16 @@ class EvenementDetailView(generics.RetrieveUpdateAPIView):
         if evenement is None:
             raise NotFound(EVENEMENT_INTROUVABLE)
         user = self.request.user
+        est_admin = bool(
+            user
+            and user.is_authenticated
+            and (user.role == User.Role.ADMIN or user.is_superuser)
+        )
         if (
             self.request.method != "PATCH"
             and evenement.statut not in STATUTS_PUBLICS
             and evenement.organisateur_id != user.pk
+            and not est_admin
         ):
             raise NotFound(EVENEMENT_INTROUVABLE)
         self.check_object_permissions(self.request, evenement)
@@ -228,3 +238,52 @@ class CategorieDetailView(generics.RetrieveUpdateDestroyAPIView):
                 status=status.HTTP_409_CONFLICT,
             )
         return super().destroy(request, *args, **kwargs)
+
+
+class EvenementValidationView(APIView):
+    """POST /api/evenements/<id>/validation/ : validation ou refus par l'admin (US14).
+
+    Réservé au rôle ADMIN (401 sans jeton, 403 sinon). L'événement doit être
+    au statut EN_ATTENTE (400 sinon) :
+    - decision="valider" -> statut=PUBLIE, motif_refus=""
+    - decision="refuser" -> statut=REFUSE, motif_refus obligatoire
+    """
+
+    permission_classes = [IsAuthenticated, EstAdministrateur]
+
+    def post(self, request, pk):
+        with transaction.atomic():
+            evenement = (
+                Evenement.objects.select_for_update()
+                .select_related("organisateur__user")
+                .filter(pk=pk)
+                .first()
+            )
+            if evenement is None:
+                raise NotFound(EVENEMENT_INTROUVABLE)
+
+            if evenement.statut != Evenement.Statut.EN_ATTENTE:
+                return Response(
+                    {
+                        "detail": "Seuls les événements en attente de validation "
+                        "peuvent être validés ou refusés."
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            serializer = EvenementValidationSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+
+            decision = serializer.validated_data["decision"]
+            if decision == EvenementValidationSerializer.ACTION_VALIDER:
+                evenement.statut = Evenement.Statut.PUBLIE
+                evenement.motif_refus = ""
+            else:
+                evenement.statut = Evenement.Statut.REFUSE
+                evenement.motif_refus = serializer.validated_data["motif_refus"]
+
+            evenement.save(update_fields=["statut", "motif_refus"])
+
+        data = EvenementCreateSerializer(evenement).data
+        data["motif_refus"] = evenement.motif_refus
+        return Response(data, status=status.HTTP_200_OK)

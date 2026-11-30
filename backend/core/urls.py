@@ -5,6 +5,7 @@ from .views import (
     CategorieListCreateView,
     EvenementCreateView,
     EvenementDetailView,
+    EvenementValidationView,
     HealthView,
     InscriptionCreateView,
     MesInscriptionsView,
@@ -17,6 +18,11 @@ urlpatterns = [
         "evenements/<int:pk>/",
         EvenementDetailView.as_view(),
         name="evenement-detail",
+    ),
+    path(
+        "evenements/<int:pk>/validation/",
+        EvenementValidationView.as_view(),
+        name="evenement-validation",
     ),
     path(
         "evenements/<int:pk>/inscription/",

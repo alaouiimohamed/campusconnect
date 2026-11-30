@@ -4,7 +4,8 @@ les inscriptions."""
 from .models import Evenement
 
 # Statuts visibles par tous (GET /api/evenements/<id>/, US08) ; les autres
-# (BROUILLON, EN_ATTENTE, ANNULE) sont réservés à l'organisateur.
+# (BROUILLON, EN_ATTENTE, REFUSE, ANNULE) sont réservés à l'organisateur
+# et à l'administration.
 STATUTS_PUBLICS = (
     Evenement.Statut.PUBLIE,
     Evenement.Statut.COMPLET,
