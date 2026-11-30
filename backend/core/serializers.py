@@ -234,6 +234,7 @@ class EvenementUpdateSerializer(EvenementCreateSerializer):
             validated_data["statut"] = Evenement.Statut.EN_ATTENTE
         return super().update(instance, validated_data)
 
+
 class EvenementListSerializer(serializers.ModelSerializer):
     """Représentation d'un événement dans le catalogue public (US04)."""
 

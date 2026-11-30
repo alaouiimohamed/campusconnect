@@ -194,9 +194,7 @@ class TestEvenementCatalogue:
         assert response.data["results"] == []
 
     def test_recherche_titre_et_lieu(self, api_client, organisateur):
-        _creer_evenement(
-            organisateur, titre="Atelier Docker", lieu="Salle B12"
-        )
+        _creer_evenement(organisateur, titre="Atelier Docker", lieu="Salle B12")
         _creer_evenement(
             organisateur, titre="Soirée Cinéma", lieu="Amphithéâtre Central"
         )
