@@ -1,12 +1,30 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
+import { capacityLabel } from "../components/event/capacity";
+import InscriptionButton from "../components/event/InscriptionButton";
 import { getEvenementPublic } from "../services/evenements";
 import "./CataloguePage.css";
 
+const dateRangeFormat = new Intl.DateTimeFormat("fr-FR", {
+  dateStyle: "full",
+  timeStyle: "short",
+});
+
+/** « lundi 15 décembre 2030, 14:00 – 17:00 » (date de fin facultative). */
+function eventDate({ date_debut, date_fin }) {
+  const debut = new Date(date_debut);
+  if (Number.isNaN(debut.getTime())) return "";
+  const fin = new Date(date_fin);
+  return !Number.isNaN(fin.getTime()) && fin > debut
+    ? dateRangeFormat.formatRange(debut, fin)
+    : dateRangeFormat.format(debut);
+}
+
 /**
  * Page PROVISOIRE du détail d'un événement : /evenements/<id>.
- * Elle n'affiche que le titre, pour que les cartes du catalogue (US04) mènent
- * quelque part ; la vraie page est l'US05 (Salma), qui la remplacera.
+ * Titre, date, lieu, places restantes et bouton d'inscription (US09), pour
+ * que les cartes du catalogue (US04) mènent quelque part ; la vraie page est
+ * l'US05 (Salma), qui la remplacera et reprendra InscriptionButton.
  */
 export default function EventDetailPage() {
   const { id } = useParams();
@@ -23,11 +41,27 @@ export default function EventDetailPage() {
   }, [id]);
 
   const loading = result.id !== id;
-  const titre = loading ? null : result.evenement?.titre;
+  const evenement = loading ? null : result.evenement;
+  const titre = evenement?.titre;
 
   useEffect(() => {
     if (titre) document.title = `${titre} · Synapse`;
   }, [titre]);
+
+  /** Après une inscription : places restantes renvoyées par l'API. */
+  function handleRegistered(reponse) {
+    setResult((current) =>
+      current.evenement
+        ? {
+            ...current,
+            evenement: {
+              ...current.evenement,
+              places_restantes: reponse?.places_restantes ?? null,
+            },
+          }
+        : current,
+    );
+  }
 
   let errorMessage = "Impossible de charger l'événement. Réessayez plus tard.";
   if (result.error?.status === 404) errorMessage = "Événement introuvable.";
@@ -45,7 +79,32 @@ export default function EventDetailPage() {
           Chargement de l'événement…
         </p>
       )}
-      {!loading && titre && <h1 className="catalogue__title">{titre}</h1>}
+      {evenement && (
+        <>
+          <h1 className="catalogue__title">{titre}</h1>
+          <dl className="event-detail__facts">
+            <div>
+              <dt>Date</dt>
+              <dd>
+                <time dateTime={evenement.date_debut}>{eventDate(evenement)}</time>
+              </dd>
+            </div>
+            <div>
+              <dt>Lieu</dt>
+              <dd>{evenement.lieu}</dd>
+            </div>
+            <div>
+              <dt>Places</dt>
+              <dd data-testid="places-restantes">{capacityLabel(evenement)}</dd>
+            </div>
+          </dl>
+          <InscriptionButton
+            key={evenement.id}
+            evenement={evenement}
+            onRegistered={handleRegistered}
+          />
+        </>
+      )}
       {!loading && result.error && (
         <div className="catalogue__alert" role="alert">
           <p>Erreur : {errorMessage}</p>
