@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import { RETURN_PARAM, safeReturnPath } from "../../auth/returnPath";
 import { homePathFor } from "../../auth/roles";
 import { useAuth } from "../../auth/useAuth";
 import FormField from "../form/FormField";
@@ -38,12 +39,14 @@ function messageForError(error) {
 
 /**
  * Carte « Connexion » (US02) : POST /api/auth/login/ via AuthProvider,
- * puis redirection vers l'espace du rôle (/accueil ou /organisateur).
+ * puis redirection vers l'espace du rôle (/accueil ou /organisateur), ou
+ * vers la page indiquée par ?retour= (chemin interne uniquement).
  * « Mot de passe oublié ? » fera l'objet d'une tâche séparée.
  */
 export default function LoginForm() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const formRef = useRef(null);
   const [values, setValues] = useState({ email: "", password: "" });
   const [errors, setErrors] = useState({});
@@ -79,7 +82,8 @@ export default function LoginForm() {
         email: values.email.trim(),
         password: values.password,
       });
-      navigate(homePathFor(user), { replace: true });
+      const returnPath = safeReturnPath(searchParams.get(RETURN_PARAM));
+      navigate(returnPath ?? homePathFor(user), { replace: true });
     } catch (error) {
       setSubmitting(false);
       setFormError(messageForError(error));

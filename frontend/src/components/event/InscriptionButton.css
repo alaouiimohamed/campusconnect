@@ -1,0 +1,92 @@
+/* Bouton d'inscription (US09). Uniquement des variables de tokens.css ;
+   règles d'accessibilité : docs/design-tokens.md, section 3. */
+.inscription {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+/* Bouton teal : texte blanc de 16 px minimum, semi-gras (section 3) */
+.inscription__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-target-min);
+  padding: var(--space-2) var(--space-6);
+  border: none;
+  border-radius: var(--radius-button);
+  background-color: var(--color-action);
+  color: var(--color-on-action);
+  font: inherit;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.inscription__button:disabled {
+  cursor: progress;
+}
+
+.inscription__button:focus-visible,
+.inscription__success:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-action);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* État de l'inscription : étiquette sable, texte noir uniquement (section 3) */
+.inscription__state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target-min);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-accent);
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.inscription__state .icon,
+.inscription__success .icon {
+  flex-shrink: 0;
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+.inscription__muted {
+  color: var(--color-text-muted);
+}
+
+/* Confirmation : texte noir sur blanc, bordure d'action et icône (le succès
+   ne repose pas sur la seule couleur) */
+.inscription__success {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width-error) solid var(--color-action);
+  border-radius: var(--radius-input);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-weight: var(--font-weight-medium);
+}
+
+.inscription__success .icon {
+  color: var(--color-brand-text);
+}
+
+/* Erreur : bordure épaisse + « Erreur : … » (jamais la couleur seule) */
+.inscription__alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width-error) solid var(--color-danger);
+  border-radius: var(--radius-input);
+  background-color: var(--color-surface);
+  color: var(--color-danger);
+  font-weight: var(--font-weight-medium);
+}
