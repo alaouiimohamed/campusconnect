@@ -7,6 +7,21 @@ ROLES_ORGANISATEUR = (User.Role.ORGANISATEUR, User.Role.PROFESSEUR)
 ROLES_ADMINISTRATEUR = (User.Role.ADMIN,)
 
 
+class EstEtudiant(BasePermission):
+    """Réservé au rôle ETUDIANT (US09). À placer après IsAuthenticated."""
+
+    message = "Seuls les étudiants peuvent s'inscrire à un événement."
+
+    def has_permission(self, request, view):
+        return request.user.role == User.Role.ETUDIANT
+
+
+class EstEtudiantMesInscriptions(EstEtudiant):
+    """Liste « Mes inscriptions » (US09), réservée aux étudiants."""
+
+    message = "Seuls les étudiants ont des inscriptions."
+
+
 class EstOrganisateurOuProfesseur(BasePermission):
     """Réservé aux rôles ORGANISATEUR et PROFESSEUR (403 pour les autres).
 

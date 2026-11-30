@@ -43,6 +43,18 @@
   stroke-width: 3;
 }
 
+/* Lien teal sur le bandeau blanc (contraste 4,5:1 accepté sur une carte, section 3) */
+.space-page__banner-link {
+  color: var(--color-brand-text);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+}
+
+.space-page__banner-link:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-action);
+  outline-offset: var(--focus-ring-offset);
+}
+
 /* Blanc sur teal : 16 px minimum, graisse semi-grasse (section 3) */
 .space-page__button {
   display: inline-flex;

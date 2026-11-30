@@ -1,47 +1,38 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 import App from "../App";
+import { validateEvent } from "../components/event/eventValidation";
 import { getRefreshToken, setTokens } from "../services/session";
+import {
+  CATEGORIES,
+  DEBUT,
+  FIN,
+  fieldError,
+  session,
+  setDate,
+  waitForCategories,
+} from "../test/eventForm";
 import { ETUDIANT, ORGANISATEUR, PROFESSEUR, callsTo, mockApi } from "../test/mockApi";
-import { validateEvent } from "./eventValidation";
 
 const PAGE = "/organisateur/evenements/nouveau";
 const TITLE = { level: 1, name: "Créer un événement" };
 const DRAFT = "Enregistrer le brouillon";
 const SUBMIT = "Soumettre pour validation";
 
-const CATEGORIES = [
-  { id: 2, nom: "Atelier", description: "", abrv: "ATEL" },
-  { id: 1, nom: "Conférence", description: "", abrv: "CONF" },
-];
-
-// Dates toujours dans le futur, quel que soit le jour où les tests tournent.
-const YEAR = new Date().getFullYear() + 1;
-const DEBUT = `${YEAR}-12-15T09:00`;
-const FIN = `${YEAR}-12-15T17:00`;
-
-function session(user) {
-  return {
-    "POST /api/auth/refresh/": {
-      status: 200,
-      body: { access: "access-1", refresh: "refresh-1" },
-    },
-    "GET /api/auth/me/": { status: 200, body: user },
-  };
-}
-
 function setup({
   user = ORGANISATEUR,
   categories = { status: 200, body: CATEGORIES },
   create,
+  routes,
 } = {}) {
   setTokens({ access: null, refresh: "refresh-0" });
   const fetchSpy = mockApi({
     ...session(user),
     "GET /api/categories/": categories,
     ...(create && { "POST /api/evenements/": create }),
+    ...routes,
   });
   const userEv = userEvent.setup();
   const router = createMemoryRouter([{ path: "*", element: <App /> }], {
@@ -49,17 +40,6 @@ function setup({
   });
   render(<RouterProvider router={router} />);
   return { fetchSpy, user: userEv, router };
-}
-
-async function waitForCategories() {
-  await waitFor(() =>
-    expect(screen.getByRole("option", { name: "Conférence" })).toBeInTheDocument(),
-  );
-}
-
-/** Le champ datetime-local se remplit d'un coup (la saisie caractère par caractère n'est pas gérée par jsdom). */
-function setDate(label, value) {
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
 
 async function fillForm(user, overrides = {}) {
@@ -89,13 +69,6 @@ async function fillForm(user, overrides = {}) {
   }
 }
 
-function fieldError(label) {
-  const field = screen.getByLabelText(label);
-  const ids = (field.getAttribute("aria-describedby") ?? "").split(" ");
-  const error = ids.map((id) => document.getElementById(id)).find(Boolean);
-  return error?.textContent;
-}
-
 describe("CreateEventPage – affichage", () => {
   it("affiche le formulaire, la progression et l'aperçu vide", async () => {
     setup();
@@ -115,6 +88,7 @@ describe("CreateEventPage – affichage", () => {
     expect(screen.queryByLabelText(/photo/i)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: DRAFT })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: SUBMIT })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Annuler" })).not.toBeInTheDocument();
     expect(screen.getByText("0 champ obligatoire sur 7 complété")).toBeInTheDocument();
 
     const preview = screen.getByTestId("event-preview");
@@ -309,6 +283,52 @@ describe("CreateEventPage – envoi", () => {
     );
     // Message lu une seule fois : l'état est retiré de l'historique.
     await waitFor(() => expect(router.state.location.state).toBeNull());
+  });
+
+  it("le message de succès propose de modifier l'événement créé", async () => {
+    const created = {
+      id: 7,
+      titre: "Atelier IA générative",
+      description: "Découverte des modèles génératifs.",
+      date_debut: DEBUT,
+      date_fin: FIN,
+      lieu: "Salle 3, FPK",
+      capacite: 40,
+      categories: [{ id: 1, nom: "Conférence" }],
+      statut: "BROUILLON",
+      organisateur: { id: ORGANISATEUR.id, organisation: "BDE de la FPK" },
+    };
+    const { user, router } = setup({
+      create: { status: 201, body: created },
+      routes: { "GET /api/evenements/7/": { status: 200, body: created } },
+    });
+
+    await fillForm(user);
+    await user.click(screen.getByRole("button", { name: DRAFT }));
+
+    const banner = await screen.findByRole("status");
+    const link = within(banner).getByRole("link", { name: "Modifier cet événement" });
+    expect(link).toHaveAttribute("href", "/organisateur/evenements/7/modifier");
+
+    await user.click(link);
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Modifier l'événement" }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/organisateur/evenements/7/modifier");
+    expect(await screen.findByLabelText("Titre *")).toHaveValue(
+      "Atelier IA générative",
+    );
+  });
+
+  it("sans identifiant renvoyé, pas de lien de modification", async () => {
+    const { user } = setup({ create: { status: 201, body: {} } });
+
+    await fillForm(user);
+    await user.click(screen.getByRole("button", { name: DRAFT }));
+
+    const banner = await screen.findByRole("status");
+    expect(banner).toHaveTextContent("Votre brouillon a été enregistré.");
+    expect(within(banner).queryByRole("link")).not.toBeInTheDocument();
   });
 
   it("« Soumettre pour validation » envoie le statut EN_ATTENTE", async () => {

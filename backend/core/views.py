@@ -12,6 +12,8 @@ from rest_framework.views import APIView
 from .models import Categorie, Evenement, Inscription, Organisateur
 from .permissions import (
     EstAdministrateur,
+    EstEtudiant,
+    EstEtudiantMesInscriptions,
     EstOrganisateurOuProfesseur,
     EstOrganisateurProprietaire,
 )
@@ -23,7 +25,10 @@ from .serializers import (
     EvenementCreateSerializer,
     EvenementListSerializer,
     EvenementUpdateSerializer,
+    InscriptionSerializer,
+    MesInscriptionSerializer,
 )
+from .statuts import STATUTS_A_REVALIDER, STATUTS_PUBLICS
 
 logger = logging.getLogger(__name__)
 
@@ -174,6 +179,13 @@ class EvenementDetailView(generics.RetrieveUpdateAPIView):
         self.check_object_permissions(self.request, evenement)
         return evenement
 
+    def retrieve(self, request, *args, **kwargs):
+        evenement = self.get_object()
+        data = self.get_serializer(evenement).data
+        # Places restantes (US09) : capacité moins les inscriptions confirmées.
+        data["places_restantes"] = places_restantes(evenement)
+        return Response(data)
+
     def update(self, request, *args, **kwargs):
         with transaction.atomic():
             evenement = self.get_object()
@@ -190,6 +202,52 @@ class EvenementDetailView(generics.RetrieveUpdateAPIView):
             serializer.is_valid(raise_exception=True)
             serializer.save()
         return Response(serializer.data)
+
+
+class InscriptionCreateView(APIView):
+    """POST /api/evenements/<id>/inscription/ : inscription d'un étudiant (US09).
+
+    Réservé au rôle ETUDIANT (401 sans jeton, 403 sinon). Les règles et le
+    verrou contre la double attribution de la dernière place sont dans
+    core.inscriptions.inscrire.
+    """
+
+    permission_classes = [IsAuthenticated, EstEtudiant]
+
+    def post(self, request, pk):
+        resultat = inscrire(request.user, pk)
+        data = InscriptionSerializer(resultat.inscription).data
+        data["places_restantes"] = resultat.places_restantes
+        data["position_liste_attente"] = resultat.position_liste_attente
+        return Response(data, status=status.HTTP_201_CREATED)
+
+
+class MesInscriptionsView(generics.ListAPIView):
+    """GET /api/inscriptions/mes/ : inscriptions de l'étudiant connecté (US09).
+
+    Toutes ses inscriptions (confirmées, en liste d'attente ou annulées), de
+    la plus récente à la plus ancienne, avec l'événement résumé.
+    """
+
+    serializer_class = MesInscriptionSerializer
+    permission_classes = [IsAuthenticated, EstEtudiantMesInscriptions]
+
+    def get_queryset(self):
+        return (
+            Inscription.objects.filter(user=self.request.user)
+            .select_related("evenement")
+            .prefetch_related("evenement__categories")
+            .annotate(
+                confirmees=Count(
+                    "evenement__inscriptions",
+                    filter=Q(
+                        evenement__inscriptions__statut=Inscription.Statut.CONFIRMEE
+                    ),
+                    distinct=True,
+                )
+            )
+            .order_by("-date_inscription", "-id")
+        )
 
 
 class CategorieListCreateView(generics.ListCreateAPIView):

@@ -36,9 +36,12 @@ export function parseLocalDateTime(value) {
 /**
  * @param {Record<string, string>} values valeurs du formulaire
  * @param {Date} now instant de référence pour « dans le futur »
+ * @param {{ initialDateDebut?: string }} options en modification, la date de
+ *   début enregistrée : « dans le futur » n'est vérifié que si elle change
+ *   (comme l'API, qui ne valide que les champs envoyés).
  * @returns {Record<string, string>} message d'erreur par champ (vide si valide)
  */
-export function validateEvent(values, now = new Date()) {
+export function validateEvent(values, now = new Date(), { initialDateDebut } = {}) {
   const errors = {};
 
   if (!isFilled(values.titre)) errors.titre = "Le titre est obligatoire.";
@@ -52,7 +55,7 @@ export function validateEvent(values, now = new Date()) {
     errors.date_debut = "La date de début est obligatoire.";
   } else if (!debut) {
     errors.date_debut = "Saisissez une date et une heure valides.";
-  } else if (debut <= now) {
+  } else if (values.date_debut !== initialDateDebut && debut <= now) {
     errors.date_debut = "La date de début doit être dans le futur.";
   }
 
@@ -77,4 +80,48 @@ export function validateEvent(values, now = new Date()) {
   }
 
   return errors;
+}
+
+/**
+ * Valeurs du formulaire → corps de requête de l'API (sans le statut).
+ * Dates sans fuseau : l'API les lit dans Africa/Casablanca (docs/api.md).
+ */
+export function toPayload(values) {
+  return {
+    titre: values.titre.trim(),
+    categories: [Number(values.categories)],
+    description: values.description.trim(),
+    date_debut: values.date_debut,
+    date_fin: values.date_fin,
+    lieu: values.lieu.trim(),
+    capacite: Number(values.capacite),
+  };
+}
+
+const pad = (number) => String(number).padStart(2, "0");
+
+/** Date ISO de l'API → valeur d'un champ datetime-local (« 2026-12-15T09:00 »). */
+export function toDateTimeInput(iso) {
+  const date = iso ? new Date(iso) : null;
+  if (!date || Number.isNaN(date.getTime())) return "";
+  return (
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+    `T${pad(date.getHours())}:${pad(date.getMinutes())}`
+  );
+}
+
+/**
+ * Événement renvoyé par l'API → valeurs du formulaire. Le formulaire n'a
+ * qu'une catégorie : la première de l'événement est sélectionnée.
+ */
+export function fromEvenement(evenement) {
+  return {
+    titre: evenement.titre ?? "",
+    categories: evenement.categories?.[0] ? String(evenement.categories[0].id) : "",
+    description: evenement.description ?? "",
+    date_debut: toDateTimeInput(evenement.date_debut),
+    date_fin: toDateTimeInput(evenement.date_fin),
+    lieu: evenement.lieu ?? "",
+    capacite: evenement.capacite == null ? "" : String(evenement.capacite),
+  };
 }

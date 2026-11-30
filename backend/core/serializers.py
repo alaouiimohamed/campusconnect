@@ -1,7 +1,9 @@
 from django.utils import timezone
 from rest_framework import serializers
 
+from .inscriptions import places_restantes, position_liste_attente
 from .models import Categorie, Evenement, Inscription
+from .statuts import STATUTS_A_REVALIDER
 
 # Statuts qu'un organisateur peut choisir à la création :
 # « Enregistrer le brouillon » ou « Soumettre pour validation ».
