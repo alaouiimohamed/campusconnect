@@ -1,25 +1,14 @@
 from django.utils import timezone
 from rest_framework import serializers
 
+from .inscriptions import places_restantes, position_liste_attente
 from .models import Categorie, Evenement, Inscription
+from .statuts import STATUTS_A_REVALIDER
 
 # Statuts qu'un organisateur peut choisir à la création :
 # « Enregistrer le brouillon » ou « Soumettre pour validation ».
 # Seul l'administrateur publie un événement (PUBLIE).
 STATUTS_CREATION = [Evenement.Statut.BROUILLON, Evenement.Statut.EN_ATTENTE]
-
-# Statuts visibles par tous (GET /api/evenements/<id>/, US08) ; les autres
-# (BROUILLON, EN_ATTENTE, ANNULE) sont réservés à l'organisateur.
-STATUTS_PUBLICS = (
-    Evenement.Statut.PUBLIE,
-    Evenement.Statut.COMPLET,
-    Evenement.Statut.EN_COURS,
-    Evenement.Statut.TERMINE,
-)
-
-# Événements validés par l'administration : toute modification les renvoie
-# en EN_ATTENTE pour une nouvelle validation (US08).
-STATUTS_A_REVALIDER = (Evenement.Statut.PUBLIE, Evenement.Statut.COMPLET)
 
 MESSAGES_TEXTE = {
     "required": "Ce champ est obligatoire.",
@@ -229,3 +218,68 @@ class EvenementUpdateSerializer(EvenementCreateSerializer):
         if instance.statut in STATUTS_A_REVALIDER and validated_data:
             validated_data["statut"] = Evenement.Statut.EN_ATTENTE
         return super().update(instance, validated_data)
+
+
+class InscriptionSerializer(serializers.ModelSerializer):
+    """Réponse de POST /api/evenements/<id>/inscription/ (US09).
+
+    La vue ajoute `places_restantes` et `position_liste_attente`, calculés
+    dans la transaction de l'inscription.
+    """
+
+    class Meta:
+        model = Inscription
+        fields = ["id", "evenement", "statut", "date_inscription"]
+        read_only_fields = fields
+
+
+class EvenementResumeSerializer(serializers.ModelSerializer):
+    """Événement résumé dans « Mes inscriptions » (US09)."""
+
+    categories = CategorieResumeSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Evenement
+        fields = [
+            "id",
+            "titre",
+            "date_debut",
+            "date_fin",
+            "lieu",
+            "statut",
+            "capacite",
+            "categories",
+        ]
+        read_only_fields = fields
+
+
+class MesInscriptionSerializer(serializers.ModelSerializer):
+    """Élément de GET /api/inscriptions/mes/ (US09).
+
+    `confirmees` (nombre d'inscriptions confirmées de l'événement) est annoté
+    par la vue, pour éviter une requête par inscription.
+    """
+
+    evenement = EvenementResumeSerializer(read_only=True)
+    position_liste_attente = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Inscription
+        fields = [
+            "id",
+            "statut",
+            "date_inscription",
+            "position_liste_attente",
+            "evenement",
+        ]
+        read_only_fields = fields
+
+    def get_position_liste_attente(self, inscription):
+        return position_liste_attente(inscription)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["evenement"]["places_restantes"] = places_restantes(
+            instance.evenement, getattr(instance, "confirmees", None)
+        )
+        return data

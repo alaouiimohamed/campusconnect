@@ -122,6 +122,7 @@ def test_get_brouillon_par_son_organisateur(organisateur, brouillon, categories)
             "last_name": "Alami",
             "organisation": "BDE de la FPK",
         },
+        "places_restantes": 120,
     }
 
 

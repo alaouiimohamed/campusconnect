@@ -14,6 +14,8 @@ Base : `http://localhost:8000/api/` en local. Toutes les requêtes et réponses 
 | POST | `/api/evenements/` | **Oui** (ORGANISATEUR, PROFESSEUR) | Création d'un événement (US07) |
 | GET | `/api/evenements/<id>/` | Non si public (`PUBLIE`, `COMPLET`, `EN_COURS`, `TERMINE`), sinon **Oui** (organisateur de l'événement) | Détail d'un événement (US08) |
 | PATCH | `/api/evenements/<id>/` | **Oui** (organisateur de l'événement) | Modification d'un événement (US08) |
+| POST | `/api/evenements/<id>/inscription/` | **Oui** (ETUDIANT) | Inscription à un événement (US09) |
+| GET | `/api/inscriptions/mes/` | **Oui** (ETUDIANT) | Inscriptions de l'étudiant connecté (US09) |
 | GET | `/api/categories/` | Non | Liste des catégories |
 | POST | `/api/categories/` | **Oui** (ADMIN) | Créer une catégorie (US15) |
 | GET | `/api/categories/<id>/` | Non | Consulter une catégorie |
@@ -600,7 +602,13 @@ Pour les autres utilisateurs, connectés ou non, un événement réservé à son
 
 ### `200 OK`
 
-Même corps que la réponse `201` de `POST /api/evenements/`.
+Même corps que la réponse `201` de `POST /api/evenements/`, plus `places_restantes` (US09) :
+capacité moins les inscriptions `CONFIRMEE` (les inscriptions en liste d'attente ou annulées ne
+comptent pas), jamais négatif ; `null` si l'événement n'a pas de capacité.
+
+```json
+{ "id": 7, "titre": "…", "capacite": 40, "statut": "PUBLIE", "places_restantes": 18 }
+```
 
 ### `404 Not Found`
 
@@ -686,4 +694,112 @@ administrateur) :
 
 ```json
 { "detail": "Événement introuvable." }
+```
+
+---
+
+## POST `/api/evenements/<id>/inscription/` – S'inscrire à un événement (US09)
+
+**Authentification requise**, rôle `ETUDIANT` uniquement. Pas de corps de requête.
+
+Règles, dans l'ordre :
+
+1. l'événement doit exister et être visible publiquement (`PUBLIE`, `COMPLET`, `EN_COURS`,
+   `TERMINE`) ; sinon `404` ;
+2. les inscriptions sont ouvertes si l'événement est `PUBLIE` ou `COMPLET` **et** que sa date de
+   début est dans le futur ; sinon `400` ;
+3. un étudiant déjà inscrit (`CONFIRMEE` ou `LISTE_ATTENTE`) reçoit `400` ; une inscription
+   `ANNULEE` est **réactivée** (même identifiant, nouvelle date d'inscription) au lieu d'en créer
+   une nouvelle ;
+4. s'il reste des places, l'inscription est `CONFIRMEE` ; sinon elle part en `LISTE_ATTENTE`,
+   avec sa position dans la file (ordre d'arrivée ; une inscription réactivée repart en fin de
+   file) ;
+5. quand la dernière place est prise, l'événement passe en `COMPLET`.
+
+Un événement sans capacité (`capacite` vide) a des places illimitées : l'inscription est toujours
+`CONFIRMEE` et `places_restantes` vaut `null`.
+
+**Concurrence :** la décision est prise dans une transaction, après un verrou
+`SELECT … FOR UPDATE` sur l'événement. Deux étudiants qui visent la dernière place sont traités
+l'un après l'autre : un seul l'obtient, l'autre part en liste d'attente.
+
+### `201 Created`
+
+```json
+{
+  "id": 31,
+  "evenement": 7,
+  "statut": "LISTE_ATTENTE",
+  "date_inscription": "2026-11-30T10:15:00+01:00",
+  "places_restantes": 0,
+  "position_liste_attente": 2
+}
+```
+
+`position_liste_attente` vaut `null` pour une inscription `CONFIRMEE`. `places_restantes` est
+calculé après l'inscription.
+
+### `400 Bad Request`
+
+| Cas | Réponse |
+|---|---|
+| Événement en cours | `{"detail": "Les inscriptions sont fermées : cet événement est en cours."}` |
+| Événement terminé | `{"detail": "Les inscriptions sont fermées : cet événement est terminé."}` |
+| Date de début passée | `{"detail": "Les inscriptions sont fermées : l'événement a déjà commencé."}` |
+| Déjà inscrit (confirmé ou en liste d'attente) | `{"detail": "Vous êtes déjà inscrit à cet événement."}` |
+
+### `401 Unauthorized`
+
+Sans jeton, ou jeton invalide ou expiré : mêmes réponses que pour `/api/auth/me/`.
+
+### `403 Forbidden`
+
+Rôle `ORGANISATEUR`, `PROFESSEUR` ou `ADMIN` :
+
+```json
+{ "detail": "Seuls les étudiants peuvent s'inscrire à un événement." }
+```
+
+### `404 Not Found`
+
+Identifiant inexistant, ou événement `BROUILLON`, `EN_ATTENTE` ou `ANNULE` :
+
+```json
+{ "detail": "Événement introuvable." }
+```
+
+L'annulation d'une inscription fera l'objet de l'US10.
+
+---
+
+## GET `/api/inscriptions/mes/` – Mes inscriptions (US09)
+
+**Authentification requise**, rôle `ETUDIANT` uniquement (`403` sinon :
+`{"detail": "Seuls les étudiants ont des inscriptions."}`).
+
+Toutes les inscriptions de l'étudiant connecté (`CONFIRMEE`, `LISTE_ATTENTE` et `ANNULEE`), de la
+plus récente à la plus ancienne. Liste vide `[]` s'il n'en a aucune.
+
+### `200 OK`
+
+```json
+[
+  {
+    "id": 31,
+    "statut": "LISTE_ATTENTE",
+    "date_inscription": "2026-11-30T10:15:00+01:00",
+    "position_liste_attente": 2,
+    "evenement": {
+      "id": 7,
+      "titre": "Atelier IA générative",
+      "date_debut": "2026-12-15T14:00:00+01:00",
+      "date_fin": "2026-12-15T17:00:00+01:00",
+      "lieu": "Salle 3, FPK",
+      "statut": "COMPLET",
+      "capacite": 40,
+      "categories": [{ "id": 2, "nom": "Atelier" }],
+      "places_restantes": 0
+    }
+  }
+]
 ```
