@@ -16,7 +16,11 @@ STATUTS_PUBLICS = (
     Evenement.Statut.EN_COURS,
     Evenement.Statut.TERMINE,
 )
-
+STATUTS_CATALOGUE = (
+    Evenement.Statut.PUBLIE,
+    Evenement.Statut.COMPLET,
+    Evenement.Statut.EN_COURS,
+)
 # Événements validés par l'administration : toute modification les renvoie
 # en EN_ATTENTE pour une nouvelle validation (US08).
 STATUTS_A_REVALIDER = (Evenement.Statut.PUBLIE, Evenement.Statut.COMPLET)
@@ -229,3 +233,41 @@ class EvenementUpdateSerializer(EvenementCreateSerializer):
         if instance.statut in STATUTS_A_REVALIDER and validated_data:
             validated_data["statut"] = Evenement.Statut.EN_ATTENTE
         return super().update(instance, validated_data)
+
+class EvenementListSerializer(serializers.ModelSerializer):
+    """Représentation d'un événement dans le catalogue public (US04)."""
+
+    categories = CategorieResumeSerializer(many=True, read_only=True)
+    organisateur = serializers.SerializerMethodField()
+    places_restantes = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Evenement
+        fields = [
+            "id",
+            "titre",
+            "description",
+            "date_debut",
+            "date_fin",
+            "lieu",
+            "capacite",
+            "places_restantes",
+            "statut",
+            "categories",
+            "organisateur",
+        ]
+
+    def get_organisateur(self, obj):
+        return _organisateur(obj.organisateur)
+
+    def get_places_restantes(self, obj):
+        if obj.statut == Evenement.Statut.COMPLET:
+            return 0
+        if obj.capacite is None:
+            return None
+        confirmees = getattr(obj, "nb_inscrits_confirmes", None)
+        if confirmees is None:
+            confirmees = obj.inscriptions.filter(
+                statut=Inscription.Statut.CONFIRMEE
+            ).count()
+        return max(0, obj.capacite - confirmees)
