@@ -52,6 +52,7 @@ GET /api/evenements/?categorie=1&recherche=IA&page=1&page_size=12
 | GET | `/api/evenements/<id>/` | Non si public (`PUBLIE`, `COMPLET`, `EN_COURS`, `TERMINE`), sinon **Oui** (organisateur de l'événement) | Détail d'un événement (US08) |
 | PATCH | `/api/evenements/<id>/` | **Oui** (organisateur de l'événement) | Modification d'un événement (US08) |
 | POST | `/api/evenements/<id>/inscription/` | **Oui** (ETUDIANT) | Inscription à un événement (US09) |
+| DELETE | `/api/evenements/<id>/inscription/` | **Oui** (ETUDIANT) | Annulation de son inscription (US10) |
 | GET | `/api/inscriptions/mes/` | **Oui** (ETUDIANT) | Inscriptions de l'étudiant connecté (US09) |
 | GET | `/api/categories/` | Non | Liste des catégories |
 | POST | `/api/categories/` | **Oui** (ADMIN) | Créer une catégorie (US15) |
@@ -751,7 +752,8 @@ Règles, dans l'ordre :
 4. s'il reste des places, l'inscription est `CONFIRMEE` ; sinon elle part en `LISTE_ATTENTE`,
    avec sa position dans la file (ordre d'arrivée ; une inscription réactivée repart en fin de
    file) ;
-5. quand la dernière place est prise, l'événement passe en `COMPLET`.
+5. quand la dernière place est prise, l'événement passe en `COMPLET` (et un événement `COMPLET`
+   qui a encore des places repasse en `PUBLIE`).
 
 Un événement sans capacité (`capacite` vide) a des places illimitées : l'inscription est toujours
 `CONFIRMEE` et `places_restantes` vaut `null`.
@@ -805,7 +807,83 @@ Identifiant inexistant, ou événement `BROUILLON`, `EN_ATTENTE` ou `ANNULE` :
 { "detail": "Événement introuvable." }
 ```
 
-L'annulation d'une inscription fera l'objet de l'US10.
+Pour annuler une inscription : `DELETE` sur la même URL (US10, ci-dessous).
+
+---
+
+## DELETE `/api/evenements/<id>/inscription/` – Annuler son inscription (US10)
+
+**Authentification requise**, rôle `ETUDIANT` uniquement. Pas de corps de requête. Même URL que
+l'inscription : `POST` crée (ou réactive) l'inscription, `DELETE` l'annule.
+
+L'inscription n'est **pas supprimée** : elle passe en `ANNULEE` et reste visible dans
+`GET /api/inscriptions/mes/`. Une nouvelle inscription (`POST`) la réactive.
+
+Règles, dans l'ordre :
+
+1. l'étudiant doit avoir une inscription active (`CONFIRMEE` ou `LISTE_ATTENTE`) à cet
+   événement ; sinon `404` ;
+2. l'annulation est refusée (`400`) si l'événement est `EN_COURS`, `TERMINE` ou `ANNULE`, ou si
+   sa date de début est passée ;
+3. l'inscription passe en `ANNULEE` ;
+4. s'il y a des places libres (une inscription `CONFIRMEE` vient d'être annulée), les premières
+   inscriptions `LISTE_ATTENTE`, par ordre d'arrivée, passent automatiquement en `CONFIRMEE`, une
+   par place libre ;
+5. les positions dans la liste d'attente sont recalculées : elles dépendent de l'ordre d'arrivée,
+   donc une annulation ou une promotion fait avancer les inscriptions suivantes ;
+6. s'il reste des places après la promotion, un événement `COMPLET` repasse en `PUBLIE`.
+
+Un événement `EN_ATTENTE` (événement publié puis modifié, en cours de revalidation, US08) accepte
+l'annulation de ses inscrits.
+
+**Concurrence :** comme pour l'inscription, tout se fait dans une transaction, après un verrou
+`SELECT … FOR UPDATE` sur l'événement : une annulation et une inscription simultanées sur le même
+événement sont traitées l'une après l'autre (pas de place attribuée deux fois).
+
+### `200 OK`
+
+```json
+{
+  "id": 31,
+  "evenement": 7,
+  "statut": "ANNULEE",
+  "date_inscription": "2026-11-30T10:15:00+01:00",
+  "places_restantes": 0,
+  "position_liste_attente": null
+}
+```
+
+`places_restantes` est calculé après l'annulation et l'éventuelle promotion : il vaut `0` si une
+inscription de la liste d'attente a pris la place libérée, `null` si l'événement n'a pas de
+capacité.
+
+### `400 Bad Request`
+
+| Cas | Réponse |
+|---|---|
+| Événement en cours | `{"detail": "Impossible d'annuler : cet événement est en cours."}` |
+| Événement terminé | `{"detail": "Impossible d'annuler : cet événement est terminé."}` |
+| Événement annulé | `{"detail": "Impossible d'annuler : cet événement a été annulé."}` |
+| Date de début passée | `{"detail": "Impossible d'annuler : l'événement a déjà commencé."}` |
+
+### `401 Unauthorized`
+
+Sans jeton, ou jeton invalide ou expiré : mêmes réponses que pour `/api/auth/me/`.
+
+### `403 Forbidden`
+
+Rôle `ORGANISATEUR`, `PROFESSEUR` ou `ADMIN` :
+
+```json
+{ "detail": "Seuls les étudiants peuvent s'inscrire à un événement." }
+```
+
+### `404 Not Found`
+
+| Cas | Réponse |
+|---|---|
+| Identifiant inexistant, ou événement non public sans inscription de l'étudiant | `{"detail": "Événement introuvable."}` |
+| Aucune inscription active (jamais inscrit, ou déjà annulée) | `{"detail": "Vous n'êtes pas inscrit à cet événement."}` |
 
 ---
 
