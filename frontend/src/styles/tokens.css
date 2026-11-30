@@ -92,4 +92,6 @@
   /* Pages de l'espace organisateur : formulaire + colonne d'aperçu */
   --page-max-width: 72rem;
   --preview-column-width: 24rem;
+  /* Catalogue (US04) : largeur minimale d'une carte d'événement dans la grille */
+  --card-min-width: 16rem;
 }
