@@ -37,7 +37,6 @@
 /* Cartes blanches communes */
 .event-progress,
 .event-form,
-.event-card,
 .event-form-page__note {
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -221,77 +220,6 @@ a.event-form__button {
 .event-preview__heading strong {
   color: var(--color-text);
   font-weight: var(--font-weight-semibold);
-}
-
-/* Aperçu de la carte étudiant */
-.event-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-4);
-}
-
-.event-card__media {
-  position: relative;
-  width: 100%;
-}
-
-.event-card__image {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-  border-radius: var(--radius-input);
-}
-
-/* Étiquettes sable : texte noir uniquement (section 3) */
-.event-card__place,
-.event-card__tag {
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-pill);
-  background-color: var(--color-accent);
-  color: var(--color-text);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-}
-
-.event-card__place {
-  position: absolute;
-  bottom: var(--space-3);
-  left: var(--space-3);
-  max-width: calc(100% - var(--space-6));
-  overflow-wrap: anywhere;
-}
-
-.event-card__title {
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-bold);
-  overflow-wrap: anywhere;
-}
-
-.event-card__date {
-  color: var(--color-text-muted);
-}
-
-/* Colonnade de capacité : piliers vides (aucun inscrit à la création) */
-.event-card__pillars {
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  gap: var(--space-1);
-  width: 100%;
-}
-
-.event-card__pillar {
-  height: var(--space-8);
-  border-radius: var(--space-1);
-  background-color: var(--color-border);
-}
-
-.event-card__capacity {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
 }
 
 .event-form-page__note {

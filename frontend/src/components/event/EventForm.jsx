@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import campusPhoto from "../../assets/campus-fpk.jpg";
 import { getCategories } from "../../services/evenements";
 import { expireSession } from "../../services/session";
 import { parseApiErrors } from "../auth/registerValidation";
 import FormField from "../form/FormField";
+import EventCard from "./EventCard";
 import {
   EVENT_FIELDS,
   TEXT_MAX_LENGTH,
@@ -13,9 +13,6 @@ import {
   validateEvent,
 } from "./eventValidation";
 import "./EventForm.css";
-
-/** Nombre de piliers de la colonnade de capacité dans l'aperçu. */
-const PREVIEW_PILLARS = 20;
 
 const EMPTY_VALUES = Object.fromEntries(EVENT_FIELDS.map((name) => [name, ""]));
 
@@ -363,33 +360,19 @@ export default function EventForm({
             <h2 id="event-preview-title" className="event-preview__heading">
               <strong>Aperçu en direct</strong> · tel que les étudiants le verront
             </h2>
-            <article className="event-card" data-testid="event-preview">
-              <div className="event-card__media">
-                <img
-                  className="event-card__image"
-                  src={campusPhoto}
-                  alt="Photo du campus FPK, image par défaut de l'événement"
-                />
-                <span className="event-card__place">
-                  {values.lieu.trim() || "Lieu à définir"}
-                </span>
-              </div>
-              <span className="event-card__tag">{categoryName ?? "Catégorie"}</span>
-              <h3 className="event-card__title">
-                {values.titre.trim() || "Titre de votre événement"}
-              </h3>
-              <p className="event-card__date">{previewDate(values)}</p>
-              <div className="event-card__pillars" aria-hidden="true">
-                {Array.from({ length: PREVIEW_PILLARS }, (_, index) => (
-                  <span key={index} className="event-card__pillar" />
-                ))}
-              </div>
-              <p className="event-card__capacity">
-                {hasCapacity
+            <EventCard
+              data-testid="event-preview"
+              title={values.titre.trim() || "Titre de votre événement"}
+              place={values.lieu.trim() || "Lieu à définir"}
+              category={categoryName ?? "Catégorie"}
+              date={previewDate(values)}
+              capacityLabel={
+                hasCapacity
                   ? `${capacite} place${capacite > 1 ? "s" : ""}`
-                  : "Capacité à définir"}
-              </p>
-            </article>
+                  : "Capacité à définir"
+              }
+              imageAlt="Photo du campus FPK, image par défaut de l'événement"
+            />
           </section>
           {aside}
         </aside>
