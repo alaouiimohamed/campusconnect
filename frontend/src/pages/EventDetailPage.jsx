@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { capacityLabel } from "../components/event/capacity";
+import { capacityLabel, withPlacesRestantes } from "../components/event/capacity";
 import InscriptionButton from "../components/event/InscriptionButton";
 import { getEvenementPublic } from "../services/evenements";
 import "./CataloguePage.css";
@@ -22,7 +22,8 @@ function eventDate({ date_debut, date_fin }) {
 
 /**
  * Page PROVISOIRE du détail d'un événement : /evenements/<id>.
- * Titre, date, lieu, places restantes et bouton d'inscription (US09), pour
+ * Titre, date, lieu, places restantes et bouton d'inscription (US09) et
+ * d'annulation (US10), pour
  * que les cartes du catalogue (US04) mènent quelque part ; la vraie page est
  * l'US05 (Salma), qui la remplacera et reprendra InscriptionButton.
  */
@@ -48,16 +49,20 @@ export default function EventDetailPage() {
     if (titre) document.title = `${titre} · Synapse`;
   }, [titre]);
 
-  /** Après une inscription : places restantes renvoyées par l'API. */
-  function handleRegistered(reponse) {
+  /**
+   * Après une inscription (US09) ou une annulation (US10) : places restantes
+   * renvoyées par l'API, et statut COMPLET / PUBLIE mis à jour comme côté
+   * backend.
+   */
+  function handlePlacesChange(reponse) {
     setResult((current) =>
       current.evenement
         ? {
             ...current,
-            evenement: {
-              ...current.evenement,
-              places_restantes: reponse?.places_restantes ?? null,
-            },
+            evenement: withPlacesRestantes(
+              current.evenement,
+              reponse?.places_restantes,
+            ),
           }
         : current,
     );
@@ -101,7 +106,8 @@ export default function EventDetailPage() {
           <InscriptionButton
             key={evenement.id}
             evenement={evenement}
-            onRegistered={handleRegistered}
+            onRegistered={handlePlacesChange}
+            onCancelled={handlePlacesChange}
           />
         </>
       )}

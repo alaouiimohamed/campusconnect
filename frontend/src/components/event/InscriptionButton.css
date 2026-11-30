@@ -25,12 +25,20 @@
   cursor: pointer;
 }
 
+/* Annulation : blanc, bordure et texte noir (action secondaire) */
+.inscription__button--secondary {
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+}
+
 .inscription__button:disabled {
   cursor: progress;
 }
 
 .inscription__button:focus-visible,
-.inscription__success:focus-visible {
+.inscription__success:focus-visible,
+.inscription__alert:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-action);
   outline-offset: var(--focus-ring-offset);
 }

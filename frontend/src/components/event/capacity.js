@@ -17,6 +17,20 @@ export function capacityLabel(evenement) {
   return places > 1 ? `${places} places restantes` : `${places} place restante`;
 }
 
+/**
+ * Événement mis à jour après une inscription (US09) ou une annulation
+ * (US10), avec les places restantes renvoyées par l'API. Le statut suit la
+ * même règle que le backend : PUBLIE → COMPLET à la dernière place,
+ * COMPLET → PUBLIE quand une place se libère.
+ */
+export function withPlacesRestantes(evenement, places) {
+  const placesRestantes = Number.isInteger(places) ? places : null;
+  let { statut } = evenement;
+  if (placesRestantes === 0 && statut === "PUBLIE") statut = "COMPLET";
+  else if (placesRestantes > 0 && statut === "COMPLET") statut = "PUBLIE";
+  return { ...evenement, statut, places_restantes: placesRestantes };
+}
+
 /** Part des places occupées, de 0 à 1 (colonnade de la carte). */
 export function filledRatio(evenement) {
   const { capacite, places_restantes } = evenement;
