@@ -9,7 +9,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .inscriptions import inscrire, places_restantes
+from .inscriptions import annuler, inscrire, places_restantes
 from .models import Categorie, Evenement, Inscription, Organisateur
 from .permissions import (
     EstAdministrateur,
@@ -203,12 +203,14 @@ class EvenementDetailView(generics.RetrieveUpdateAPIView):
         return Response(serializer.data)
 
 
-class InscriptionCreateView(APIView):
-    """POST /api/evenements/<id>/inscription/ : inscription d'un étudiant (US09).
+class InscriptionView(APIView):
+    """Inscription d'un étudiant à un événement : /api/evenements/<id>/inscription/.
+
+    - POST : inscription (US09), 201 ;
+    - DELETE : annulation (US10), 200 ; l'inscription passe ANNULEE.
 
     Réservé au rôle ETUDIANT (401 sans jeton, 403 sinon). Les règles et le
-    verrou contre la double attribution de la dernière place sont dans
-    core.inscriptions.inscrire.
+    verrou sur l'événement sont dans core.inscriptions (inscrire, annuler).
     """
 
     permission_classes = [IsAuthenticated, EstEtudiant]
@@ -219,6 +221,13 @@ class InscriptionCreateView(APIView):
         data["places_restantes"] = resultat.places_restantes
         data["position_liste_attente"] = resultat.position_liste_attente
         return Response(data, status=status.HTTP_201_CREATED)
+
+    def delete(self, request, pk):
+        resultat = annuler(request.user, pk)
+        data = InscriptionSerializer(resultat.inscription).data
+        data["places_restantes"] = resultat.places_restantes
+        data["position_liste_attente"] = None
+        return Response(data, status=status.HTTP_200_OK)
 
 
 class MesInscriptionsView(generics.ListAPIView):
