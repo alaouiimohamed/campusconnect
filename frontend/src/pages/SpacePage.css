@@ -14,6 +14,66 @@
   font-weight: var(--font-weight-bold);
 }
 
+.space-page__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* Bandeau de succès : texte noir sur blanc, bordure et icône teal
+   (le succès n'est pas signalé par la seule couleur : icône + texte). */
+.space-page__banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--color-success);
+  border-radius: var(--radius-input);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-weight: var(--font-weight-medium);
+}
+
+.space-page__banner .icon {
+  flex-shrink: 0;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  color: var(--color-success);
+  stroke-width: 3;
+}
+
+/* Lien teal sur le bandeau blanc (contraste 4,5:1 accepté sur une carte, section 3) */
+.space-page__banner-link {
+  color: var(--color-brand-text);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+}
+
+.space-page__banner-link:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-action);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Blanc sur teal : 16 px minimum, graisse semi-grasse (section 3) */
+.space-page__button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  padding: var(--space-2) var(--space-6);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-action);
+  color: var(--color-on-action);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+}
+
+.space-page__button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-action);
+  outline-offset: var(--focus-ring-offset);
+}
+
 /* Blanc sur teal : 16 px minimum, graisse semi-grasse (section 3) */
 .space-page__logout {
   display: inline-flex;

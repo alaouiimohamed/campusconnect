@@ -1,14 +1,30 @@
 import logging
 
 from django.db import DatabaseError, connection, transaction
+from django.db.models import Count, Q
 from rest_framework import generics, status
+from rest_framework.exceptions import NotFound
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Categorie, Organisateur
-from .permissions import EstAdministrateur, EstOrganisateurOuProfesseur
-from .serializers import CategorieSerializer, EvenementCreateSerializer
+from .inscriptions import inscrire, places_restantes
+from .models import Categorie, Evenement, Inscription, Organisateur
+from .permissions import (
+    EstAdministrateur,
+    EstEtudiant,
+    EstEtudiantMesInscriptions,
+    EstOrganisateurOuProfesseur,
+    EstOrganisateurProprietaire,
+)
+from .serializers import (
+    CategorieSerializer,
+    EvenementCreateSerializer,
+    EvenementUpdateSerializer,
+    InscriptionSerializer,
+    MesInscriptionSerializer,
+)
+from .statuts import STATUTS_A_REVALIDER, STATUTS_PUBLICS
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +67,133 @@ class EvenementCreateView(generics.CreateAPIView):
             serializer.save(organisateur=organisateur)
 
 
+EVENEMENT_INTROUVABLE = "Événement introuvable."
+
+# Statuts dans lesquels l'organisateur peut encore modifier son événement
+# (un événement PUBLIE ou COMPLET modifié repasse EN_ATTENTE, voir le serializer).
+STATUTS_MODIFIABLES = (
+    Evenement.Statut.BROUILLON,
+    Evenement.Statut.EN_ATTENTE,
+    *STATUTS_A_REVALIDER,
+)
+LIBELLES_NON_MODIFIABLES = {
+    Evenement.Statut.EN_COURS: "en cours",
+    Evenement.Statut.TERMINE: "terminé",
+    Evenement.Statut.ANNULE: "annulé",
+}
+
+
+class EvenementDetailView(generics.RetrieveUpdateAPIView):
+    """GET et PATCH /api/evenements/<id>/ (US08).
+
+    GET : un événement PUBLIE, COMPLET, EN_COURS ou TERMINE est visible par
+    tous ; BROUILLON, EN_ATTENTE et ANNULE ne sont visibles que par son
+    organisateur (404 pour les autres, pour ne pas révéler un brouillon).
+    PATCH : réservé à l'organisateur de l'événement (401 sans jeton, 404 si
+    absent, 403 sinon). PUT n'est pas proposé.
+    """
+
+    serializer_class = EvenementUpdateSerializer
+    http_method_names = ["get", "patch", "head", "options"]
+
+    def get_permissions(self):
+        if self.request.method == "PATCH":
+            return [IsAuthenticated(), EstOrganisateurProprietaire()]
+        return [AllowAny()]
+
+    def get_queryset(self):
+        queryset = Evenement.objects.select_related("organisateur__user")
+        if self.request.method == "PATCH":
+            # Verrou pendant la modification : la capacité est comparée aux
+            # inscriptions confirmées sans risque d'inscription simultanée.
+            queryset = queryset.select_for_update(of=("self",))
+        return queryset
+
+    def get_object(self):
+        evenement = self.get_queryset().filter(pk=self.kwargs["pk"]).first()
+        if evenement is None:
+            raise NotFound(EVENEMENT_INTROUVABLE)
+        user = self.request.user
+        if (
+            self.request.method != "PATCH"
+            and evenement.statut not in STATUTS_PUBLICS
+            and evenement.organisateur_id != user.pk
+        ):
+            raise NotFound(EVENEMENT_INTROUVABLE)
+        self.check_object_permissions(self.request, evenement)
+        return evenement
+
+    def retrieve(self, request, *args, **kwargs):
+        evenement = self.get_object()
+        data = self.get_serializer(evenement).data
+        # Places restantes (US09) : capacité moins les inscriptions confirmées.
+        data["places_restantes"] = places_restantes(evenement)
+        return Response(data)
+
+    def update(self, request, *args, **kwargs):
+        with transaction.atomic():
+            evenement = self.get_object()
+            if evenement.statut not in STATUTS_MODIFIABLES:
+                libelle = LIBELLES_NON_MODIFIABLES[evenement.statut]
+                return Response(
+                    {
+                        "detail": f"Cet événement est {libelle} : "
+                        "il ne peut plus être modifié."
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            serializer = self.get_serializer(evenement, data=request.data, partial=True)
+            serializer.is_valid(raise_exception=True)
+            serializer.save()
+        return Response(serializer.data)
+
+
+class InscriptionCreateView(APIView):
+    """POST /api/evenements/<id>/inscription/ : inscription d'un étudiant (US09).
+
+    Réservé au rôle ETUDIANT (401 sans jeton, 403 sinon). Les règles et le
+    verrou contre la double attribution de la dernière place sont dans
+    core.inscriptions.inscrire.
+    """
+
+    permission_classes = [IsAuthenticated, EstEtudiant]
+
+    def post(self, request, pk):
+        resultat = inscrire(request.user, pk)
+        data = InscriptionSerializer(resultat.inscription).data
+        data["places_restantes"] = resultat.places_restantes
+        data["position_liste_attente"] = resultat.position_liste_attente
+        return Response(data, status=status.HTTP_201_CREATED)
+
+
+class MesInscriptionsView(generics.ListAPIView):
+    """GET /api/inscriptions/mes/ : inscriptions de l'étudiant connecté (US09).
+
+    Toutes ses inscriptions (confirmées, en liste d'attente ou annulées), de
+    la plus récente à la plus ancienne, avec l'événement résumé.
+    """
+
+    serializer_class = MesInscriptionSerializer
+    permission_classes = [IsAuthenticated, EstEtudiantMesInscriptions]
+
+    def get_queryset(self):
+        return (
+            Inscription.objects.filter(user=self.request.user)
+            .select_related("evenement")
+            .prefetch_related("evenement__categories")
+            .annotate(
+                confirmees=Count(
+                    "evenement__inscriptions",
+                    filter=Q(
+                        evenement__inscriptions__statut=Inscription.Statut.CONFIRMEE
+                    ),
+                    distinct=True,
+                )
+            )
+            .order_by("-date_inscription", "-id")
+        )
+
+
 class CategorieListCreateView(generics.ListCreateAPIView):
     """GET public et création réservée aux administrateurs."""
 
@@ -73,3 +216,15 @@ class CategorieDetailView(generics.RetrieveUpdateDestroyAPIView):
         if self.request.method in ("PUT", "PATCH", "DELETE"):
             return [IsAuthenticated(), EstAdministrateur()]
         return [AllowAny()]
+
+    def destroy(self, request, *args, **kwargs):
+        categorie = self.get_object()
+        if categorie.evenements.exists():
+            return Response(
+                {
+                    "detail": "Impossible de supprimer cette catégorie : "
+                    "elle est utilisée par au moins un événement."
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        return super().destroy(request, *args, **kwargs)

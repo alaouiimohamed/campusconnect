@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from core.models import Categorie
+from core.models import Categorie, Evenement, Organisateur
 
 User = get_user_model()
 URL = "/api/categories/"
@@ -142,14 +142,34 @@ def test_modification_et_suppression_par_administrateur():
 
 
 @pytest.mark.django_db
+def test_suppression_categorie_utilisee_par_un_evenement_409():
+    admin = creer_utilisateur("admin@example.com", User.Role.ADMIN)
+    organisateur_user = creer_utilisateur("orga@example.com", User.Role.ORGANISATEUR)
+    organisateur, _ = Organisateur.objects.get_or_create(user=organisateur_user)
+    categorie = Categorie.objects.get(nom="Culture")
+    evenement = Evenement.objects.create(
+        titre="Festival", lieu="Amphi A", organisateur=organisateur
+    )
+    evenement.categories.add(categorie)
+
+    response = client_pour(admin).delete(f"{URL}{categorie.pk}/")
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "detail": "Impossible de supprimer cette catégorie : "
+        "elle est utilisée par au moins un événement."
+    }
+    assert Categorie.objects.filter(pk=categorie.pk).exists()
+    assert list(evenement.categories.all()) == [categorie]
+
+
+@pytest.mark.django_db
 def test_non_administrateur_ne_peut_pas_modifier_ni_supprimer():
     user = creer_utilisateur("user@example.com", User.Role.ETUDIANT)
     categorie = Categorie.objects.get(nom="Culture")
     detail_url = f"{URL}{categorie.pk}/"
 
-    modification = client_pour(user).patch(
-        detail_url, {"nom": "Autre"}, format="json"
-    )
+    modification = client_pour(user).patch(detail_url, {"nom": "Autre"}, format="json")
     assert modification.status_code == 403
     assert client_pour(user).delete(detail_url).status_code == 403
     assert Categorie.objects.filter(pk=categorie.pk).exists()

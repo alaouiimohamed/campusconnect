@@ -7,6 +7,21 @@ ROLES_ORGANISATEUR = (User.Role.ORGANISATEUR, User.Role.PROFESSEUR)
 ROLES_ADMINISTRATEUR = (User.Role.ADMIN,)
 
 
+class EstEtudiant(BasePermission):
+    """Réservé au rôle ETUDIANT (US09). À placer après IsAuthenticated."""
+
+    message = "Seuls les étudiants peuvent s'inscrire à un événement."
+
+    def has_permission(self, request, view):
+        return request.user.role == User.Role.ETUDIANT
+
+
+class EstEtudiantMesInscriptions(EstEtudiant):
+    """Liste « Mes inscriptions » (US09), réservée aux étudiants."""
+
+    message = "Seuls les étudiants ont des inscriptions."
+
+
 class EstOrganisateurOuProfesseur(BasePermission):
     """Réservé aux rôles ORGANISATEUR et PROFESSEUR (403 pour les autres).
 
@@ -17,6 +32,23 @@ class EstOrganisateurOuProfesseur(BasePermission):
 
     def has_permission(self, request, view):
         return request.user.role in ROLES_ORGANISATEUR
+
+
+class EstOrganisateurProprietaire(BasePermission):
+    """Réservé à l'organisateur de l'événement (US08).
+
+    Contrôle par objet : la vue renvoie d'abord 404 si l'événement n'existe
+    pas, puis 403 pour tout autre utilisateur (autre organisateur, étudiant,
+    administrateur). À placer après IsAuthenticated (401 sans jeton).
+    """
+
+    message = "Seul l'organisateur de cet événement peut le modifier."
+
+    def has_object_permission(self, request, view, obj):
+        return (
+            request.user.role in ROLES_ORGANISATEUR
+            and obj.organisateur_id == request.user.pk
+        )
 
 
 class EstAdministrateur(BasePermission):

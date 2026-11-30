@@ -8,6 +8,7 @@ import { getAccessToken, getRefreshToken, setTokens } from "../services/session"
 import {
   ETUDIANT,
   ORGANISATEUR,
+  PROFESSEUR,
   TOKEN_NOT_VALID,
   callsTo,
   mockApi,
@@ -69,6 +70,24 @@ describe("Routes protégées", () => {
 
     expect(await screen.findByText("Bonjour Amina")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/accueil");
+  });
+
+  it("/organisateur est ouvert aux professeurs", async () => {
+    storeSession();
+    mockApi(restoreOk(PROFESSEUR));
+    const { router } = renderApp("/organisateur");
+
+    expect(await screen.findByText("Bonjour Karim")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/organisateur");
+  });
+
+  it("un professeur connecté qui ouvre /connexion va à /organisateur", async () => {
+    storeSession();
+    mockApi(restoreOk(PROFESSEUR));
+    const { router } = renderApp("/connexion");
+
+    expect(await screen.findByText("Bonjour Karim")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/organisateur");
   });
 
   it("un utilisateur connecté qui ouvre /connexion va à son espace", async () => {

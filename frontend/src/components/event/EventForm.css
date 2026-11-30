@@ -1,0 +1,374 @@
+.event-form-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: var(--page-max-width);
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-4) var(--space-12);
+}
+
+/* Lien sur le fond crème : texte noir souligné, jamais teal (section 3) */
+.event-form-page__back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: var(--touch-target-min);
+  color: var(--color-text);
+  font-weight: var(--font-weight-medium);
+  text-decoration: underline;
+}
+
+.event-form-page__back:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-action);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.event-form-page__title {
+  font-size: var(--font-size-title);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.1;
+}
+
+.event-form-page__intro {
+  color: var(--color-text-muted);
+}
+
+/* Cartes blanches communes */
+.event-progress,
+.event-form,
+.event-card,
+.event-form-page__note {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+/* Colonnade de progression : un pilier par champ obligatoire */
+.event-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-6);
+}
+
+.event-progress__pillars {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-progress__pillar {
+  height: var(--space-3);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-border);
+}
+
+.event-progress__pillar--filled {
+  background-color: var(--color-action);
+}
+
+.event-progress__label {
+  color: var(--color-text-muted);
+}
+
+.event-form-page__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+@media (min-width: 64rem) {
+  .event-form-page__layout {
+    grid-template-columns: minmax(0, 1fr) var(--preview-column-width);
+  }
+
+  .event-form-page__aside {
+    position: sticky;
+    top: var(--space-6);
+  }
+}
+
+.event-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+}
+
+/* Groupe des champs : désactivé en bloc quand l'événement est en lecture seule */
+.event-form__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+/* Lecture seule : texte noir conservé (pas de gris pâle illisible) */
+.event-form__fields:disabled .field__input {
+  color: var(--color-text);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.event-form__section-title {
+  margin-top: var(--space-2);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+}
+
+.event-form__alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width-error) solid var(--color-danger);
+  border-radius: var(--radius-input);
+  color: var(--color-danger);
+  font-weight: var(--font-weight-medium);
+}
+
+.event-form__retry {
+  min-height: var(--touch-target-min);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-button);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.event-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+/* Blanc sur teal : 16 px minimum, graisse semi-grasse (section 3) */
+.event-form__button {
+  min-height: var(--control-height);
+  padding: var(--space-3) var(--space-6);
+  border-radius: var(--radius-button);
+  font: inherit;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+/* Lien « Annuler » présenté comme le bouton secondaire */
+a.event-form__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.event-form__button--secondary {
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+
+.event-form__button--primary {
+  border: none;
+  background-color: var(--color-action);
+  color: var(--color-on-action);
+}
+
+.event-form__button:focus-visible,
+.event-form__retry:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-action);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.event-form__button:disabled {
+  cursor: progress;
+}
+
+.event-form-page__aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.event-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.event-preview__heading {
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-muted);
+}
+
+.event-preview__heading strong {
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Aperçu de la carte étudiant */
+.event-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.event-card__media {
+  position: relative;
+  width: 100%;
+}
+
+.event-card__image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-input);
+}
+
+/* Étiquettes sable : texte noir uniquement (section 3) */
+.event-card__place,
+.event-card__tag {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-accent);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.event-card__place {
+  position: absolute;
+  bottom: var(--space-3);
+  left: var(--space-3);
+  max-width: calc(100% - var(--space-6));
+  overflow-wrap: anywhere;
+}
+
+.event-card__title {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.event-card__date {
+  color: var(--color-text-muted);
+}
+
+/* Colonnade de capacité : piliers vides (aucun inscrit à la création) */
+.event-card__pillars {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-1);
+  width: 100%;
+}
+
+.event-card__pillar {
+  height: var(--space-8);
+  border-radius: var(--space-1);
+  background-color: var(--color-border);
+}
+
+.event-card__capacity {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.event-form-page__note {
+  padding: var(--space-6);
+  color: var(--color-text-muted);
+}
+
+/* Bandeau d'information (revalidation, lecture seule) : texte noir sur blanc,
+   bordure sable et icône : l'information ne repose pas sur la seule couleur. */
+.event-form-page__notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width-error) solid var(--color-accent);
+  border-radius: var(--radius-input);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-weight: var(--font-weight-medium);
+}
+
+.event-form-page__notice .icon {
+  flex-shrink: 0;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  color: var(--color-brand-text);
+}
+
+.event-form-page__loading {
+  color: var(--color-text-muted);
+}
+
+/* Erreur de chargement : bordure épaisse + « Erreur : … » + lien de retour */
+.event-form-page__error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6);
+  border: var(--border-width-error) solid var(--color-danger);
+  border-radius: var(--radius-card);
+  background-color: var(--color-surface);
+  color: var(--color-danger);
+  font-weight: var(--font-weight-medium);
+}
+
+/* Lien teal sur carte blanche (contraste 4,5:1 accepté, section 3) */
+.event-form-page__error-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  color: var(--color-brand-text);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+}
+
+.event-form-page__error-link:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-action);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Encart « Statut » de la maquette de modification */
+.event-status__title {
+  margin-bottom: var(--space-2);
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Étiquette sable : texte noir uniquement (section 3) */
+.event-status__badge {
+  display: inline-block;
+  margin-bottom: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-accent);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}

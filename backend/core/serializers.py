@@ -1,7 +1,9 @@
 from django.utils import timezone
 from rest_framework import serializers
 
-from .models import Categorie, Evenement
+from .inscriptions import places_restantes, position_liste_attente
+from .models import Categorie, Evenement, Inscription
+from .statuts import STATUTS_A_REVALIDER
 
 # Statuts qu'un organisateur peut choisir à la création :
 # « Enregistrer le brouillon » ou « Soumettre pour validation ».
@@ -71,9 +73,7 @@ class CategorieSerializer(serializers.ModelSerializer):
         if self.instance is not None:
             categories = categories.exclude(pk=self.instance.pk)
         if categories.exists():
-            raise serializers.ValidationError(
-                "Une catégorie existe déjà avec ce nom."
-            )
+            raise serializers.ValidationError("Une catégorie existe déjà avec ce nom.")
         return nom
 
 
@@ -177,4 +177,109 @@ class EvenementCreateSerializer(serializers.ModelSerializer):
             instance.categories.all(), many=True
         ).data
         data["organisateur"] = _organisateur(instance.organisateur)
+        return data
+
+
+class EvenementUpdateSerializer(EvenementCreateSerializer):
+    """Modification partielle d'un événement (US08), toujours en partial=True.
+
+    Mêmes règles qu'à la création, appliquées aux seuls champs envoyés et
+    comparées aux valeurs déjà enregistrées (dates, capacité). L'organisateur
+    reste en lecture seule : il n'est jamais modifié par la requête.
+    """
+
+    def validate(self, attrs):
+        evenement = self.instance
+        if "date_debut" in attrs or "date_fin" in attrs:
+            debut = attrs.get("date_debut", evenement.date_debut)
+            fin = attrs.get("date_fin", evenement.date_fin)
+            if debut and fin and fin <= debut:
+                raise serializers.ValidationError(
+                    {"date_fin": "La date de fin doit être après la date de début."}
+                )
+
+        if "capacite" in attrs:
+            confirmees = evenement.inscriptions.filter(
+                statut=Inscription.Statut.CONFIRMEE
+            ).count()
+            if attrs["capacite"] < confirmees:
+                raise serializers.ValidationError(
+                    {
+                        "capacite": "La capacité ne peut pas être inférieure au "
+                        f"nombre d'inscriptions confirmées ({confirmees})."
+                    }
+                )
+        return attrs
+
+    def update(self, instance, validated_data):
+        # Un événement publié ou complet modifié doit être revalidé par
+        # l'administration : il repasse toujours EN_ATTENTE, même si la
+        # requête demande BROUILLON.
+        if instance.statut in STATUTS_A_REVALIDER and validated_data:
+            validated_data["statut"] = Evenement.Statut.EN_ATTENTE
+        return super().update(instance, validated_data)
+
+
+class InscriptionSerializer(serializers.ModelSerializer):
+    """Réponse de POST /api/evenements/<id>/inscription/ (US09).
+
+    La vue ajoute `places_restantes` et `position_liste_attente`, calculés
+    dans la transaction de l'inscription.
+    """
+
+    class Meta:
+        model = Inscription
+        fields = ["id", "evenement", "statut", "date_inscription"]
+        read_only_fields = fields
+
+
+class EvenementResumeSerializer(serializers.ModelSerializer):
+    """Événement résumé dans « Mes inscriptions » (US09)."""
+
+    categories = CategorieResumeSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Evenement
+        fields = [
+            "id",
+            "titre",
+            "date_debut",
+            "date_fin",
+            "lieu",
+            "statut",
+            "capacite",
+            "categories",
+        ]
+        read_only_fields = fields
+
+
+class MesInscriptionSerializer(serializers.ModelSerializer):
+    """Élément de GET /api/inscriptions/mes/ (US09).
+
+    `confirmees` (nombre d'inscriptions confirmées de l'événement) est annoté
+    par la vue, pour éviter une requête par inscription.
+    """
+
+    evenement = EvenementResumeSerializer(read_only=True)
+    position_liste_attente = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Inscription
+        fields = [
+            "id",
+            "statut",
+            "date_inscription",
+            "position_liste_attente",
+            "evenement",
+        ]
+        read_only_fields = fields
+
+    def get_position_liste_attente(self, inscription):
+        return position_liste_attente(inscription)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["evenement"]["places_restantes"] = places_restantes(
+            instance.evenement, getattr(instance, "confirmees", None)
+        )
         return data

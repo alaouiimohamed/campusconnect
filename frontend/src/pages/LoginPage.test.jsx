@@ -4,7 +4,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 import App from "../App";
 import { getAccessToken } from "../services/session";
-import { ETUDIANT, ORGANISATEUR, callsTo, mockApi } from "../test/mockApi";
+import { ETUDIANT, ORGANISATEUR, PROFESSEUR, callsTo, mockApi } from "../test/mockApi";
 
 const BANNER = "Votre compte a été créé. Vous pouvez maintenant vous connecter.";
 const MOT_DE_PASSE = "Campus-Connect-2026!";
@@ -150,6 +150,19 @@ describe("LoginPage – connexion", () => {
 
     expect(await screen.findByText("Bonjour Youssef")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/organisateur");
+  });
+
+  it("redirige un professeur vers /organisateur (espace organisateur)", async () => {
+    mockApi({ "POST /api/auth/login/": loginOk(PROFESSEUR) });
+    const { user, router } = renderApp();
+
+    await signIn(user, PROFESSEUR.email);
+
+    expect(await screen.findByText("Bonjour Karim")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/organisateur");
+    expect(
+      screen.getByRole("link", { name: "Créer un événement" }),
+    ).toBeInTheDocument();
   });
 
   it("401 : affiche « Identifiants invalides. »", async () => {
