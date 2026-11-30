@@ -6,6 +6,27 @@ export function getCategories(options) {
   return apiRequest("/api/categories/", options);
 }
 
+/** Taille de page du catalogue (US04), envoyée explicitement à l'API. */
+export const CATALOGUE_PAGE_SIZE = 12;
+
+/**
+ * Catalogue public des événements (US04) : GET /api/evenements/, sans jeton.
+ * `categorie` (id), `recherche` (titre ou lieu) et `page` sont facultatifs.
+ * Renvoie { count, next, previous, results } (voir docs/api.md).
+ */
+export function getCatalogue({ categorie, recherche, page } = {}, options) {
+  const params = new URLSearchParams({ page_size: String(CATALOGUE_PAGE_SIZE) });
+  if (categorie) params.set("categorie", categorie);
+  if (recherche) params.set("recherche", recherche);
+  if (page && page > 1) params.set("page", String(page));
+  return apiRequest(`/api/evenements/?${params}`, options);
+}
+
+/** Détail public d'un événement (US05) : GET /api/evenements/<id>/, sans jeton. */
+export function getEvenementPublic(id, options) {
+  return apiRequest(`/api/evenements/${id}/`, options);
+}
+
 /**
  * Crée un événement (US07) : POST /api/evenements/.
  * Réservé aux organisateurs et aux professeurs ; `statut` vaut

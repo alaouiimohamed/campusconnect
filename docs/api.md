@@ -26,12 +26,13 @@ Règles de visibilité :
 | `TERMINE` | Masqué | Affiché |
 | `BROUILLON`, `EN_ATTENTE`, `ANNULE` | Jamais affiché | Jamais affiché |
 
-Calcul de `places_restantes` :
+Calcul de `places_restantes` (le même que pour `GET /api/evenements/<id>/`) :
 
-- vaut toujours `0` lorsque le statut est `COMPLET` ;
 - vaut `null` si `capacite` n'est pas définie ;
 - sinon vaut `max(0, capacite - inscriptions confirmées)` (les inscriptions `LISTE_ATTENTE` et
-  `ANNULEE` ne sont pas décomptées).
+  `ANNULEE` ne sont pas décomptées), y compris pour un événement `COMPLET` : si sa capacité
+  augmente, la valeur peut être supérieure à `0`. Le frontend affiche « Complet » dès que le
+  statut est `COMPLET` ou que `places_restantes` vaut `0`.
 
 ### Paramètres de requête
 

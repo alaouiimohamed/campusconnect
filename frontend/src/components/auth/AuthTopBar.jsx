@@ -28,7 +28,7 @@ export default function AuthTopBar({
 
   return (
     <nav className="auth-topbar" aria-label={navLabel}>
-      <Link to="/" className="auth-topbar__link">
+      <Link to="/evenements" className="auth-topbar__link">
         <span aria-hidden="true">←</span> Retour aux événements
       </Link>
       <p className="auth-topbar__switch">
