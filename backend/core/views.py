@@ -4,6 +4,7 @@ from django.db import DatabaseError, connection, transaction
 from django.db.models import Count, Q
 from rest_framework import generics, status
 from rest_framework.exceptions import NotFound
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -20,8 +21,10 @@ from .permissions import (
     EstOrganisateurProprietaire,
 )
 from .serializers import (
+    STATUTS_CATALOGUE,
     CategorieSerializer,
     EvenementCreateSerializer,
+    EvenementListSerializer,
     EvenementUpdateSerializer,
     EvenementValidationSerializer,
     InscriptionSerializer,
@@ -52,17 +55,69 @@ class HealthView(APIView):
         return Response({"status": "ok"})
 
 
-class EvenementCreateView(generics.CreateAPIView):
-    """POST /api/evenements/ : création d'un événement (US07).
+class EvenementPagination(PageNumberPagination):
+    page_size = 12
+    page_size_query_param = "page_size"
+    max_page_size = 50
 
-    Réservé aux rôles ORGANISATEUR et PROFESSEUR (401 sans jeton, 403 sinon).
-    L'organisateur est l'utilisateur connecté ; un professeur (ou un compte
-    créé sans profil, par exemple depuis l'admin) reçoit son profil
-    Organisateur à sa première création, dans la même transaction.
+
+class EvenementListCreateView(generics.ListCreateAPIView):
+    """GET et POST /api/evenements/ (US04 & US07).
+
+    GET : catalogue public, trié par date_debut croissante, paginé.
+    - Par défaut : PUBLIE, COMPLET, EN_COURS.
+    - Avec ?passes=1 : uniquement TERMINE.
+    - BROUILLON, EN_ATTENTE et ANNULE ne sont jamais retournés.
+    Filtres : ?categorie=<id>, ?recherche=<texte> (ou ?q=<texte>), ?passes=1.
+
+    POST : création d'un événement, réservée aux rôles ORGANISATEUR et
+    PROFESSEUR (401 sans jeton, 403 sinon).
     """
 
-    serializer_class = EvenementCreateSerializer
-    permission_classes = [IsAuthenticated, EstOrganisateurOuProfesseur]
+    pagination_class = EvenementPagination
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [IsAuthenticated(), EstOrganisateurOuProfesseur()]
+        return [AllowAny()]
+
+    def get_serializer_class(self):
+        if self.request.method == "POST":
+            return EvenementCreateSerializer
+        return EvenementListSerializer
+
+    def get_queryset(self):
+        params = self.request.query_params
+        passes = (params.get("passes") or "").strip().lower() in ("1", "true", "oui")
+        statuts = (Evenement.Statut.TERMINE,) if passes else STATUTS_CATALOGUE
+
+        queryset = (
+            Evenement.objects.filter(statut__in=statuts)
+            .select_related("organisateur__user")
+            .prefetch_related("categories")
+            .annotate(
+                nb_inscrits_confirmes=Count(
+                    "inscriptions",
+                    filter=Q(inscriptions__statut=Inscription.Statut.CONFIRMEE),
+                    distinct=True,
+                )
+            )
+            .order_by("date_debut", "id")
+        )
+
+        categorie_id = (params.get("categorie") or "").strip()
+        if categorie_id:
+            if not categorie_id.isdigit():
+                return queryset.none()
+            queryset = queryset.filter(categories__id=int(categorie_id)).distinct()
+
+        recherche = (params.get("recherche") or params.get("q") or "").strip()
+        if recherche:
+            queryset = queryset.filter(
+                Q(titre__icontains=recherche) | Q(lieu__icontains=recherche)
+            )
+
+        return queryset
 
     def perform_create(self, serializer):
         with transaction.atomic():

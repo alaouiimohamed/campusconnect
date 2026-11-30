@@ -10,6 +10,12 @@ from .statuts import STATUTS_A_REVALIDER
 # Seul l'administrateur publie un événement (PUBLIE).
 STATUTS_CREATION = [Evenement.Statut.BROUILLON, Evenement.Statut.EN_ATTENTE]
 
+STATUTS_CATALOGUE = (
+    Evenement.Statut.PUBLIE,
+    Evenement.Statut.COMPLET,
+    Evenement.Statut.EN_COURS,
+)
+
 MESSAGES_TEXTE = {
     "required": "Ce champ est obligatoire.",
     "blank": "Ce champ ne peut pas être vide.",
@@ -325,3 +331,35 @@ class MesInscriptionSerializer(serializers.ModelSerializer):
             instance.evenement, getattr(instance, "confirmees", None)
         )
         return data
+
+
+class EvenementListSerializer(serializers.ModelSerializer):
+    """Représentation d'un événement dans le catalogue public (US04)."""
+
+    categories = CategorieResumeSerializer(many=True, read_only=True)
+    organisateur = serializers.SerializerMethodField()
+    places_restantes = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Evenement
+        fields = [
+            "id",
+            "titre",
+            "description",
+            "date_debut",
+            "date_fin",
+            "lieu",
+            "capacite",
+            "places_restantes",
+            "statut",
+            "categories",
+            "organisateur",
+        ]
+
+    def get_organisateur(self, obj):
+        return _organisateur(obj.organisateur)
+
+    def get_places_restantes(self, obj):
+        # Même calcul que GET /api/evenements/<id>/ (US09), avec le comptage
+        # annoté par la vue de liste quand il est disponible.
+        return places_restantes(obj, getattr(obj, "nb_inscrits_confirmes", None))

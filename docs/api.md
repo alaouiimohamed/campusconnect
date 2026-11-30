@@ -11,6 +11,43 @@ Base : `http://localhost:8000/api/` en local. Toutes les requêtes et réponses 
 | POST | `/api/auth/refresh/` | Non | Nouveau jeton d'accès (US02) |
 | POST | `/api/auth/logout/` | Non | Déconnexion : jeton de rafraîchissement en liste noire (US02) |
 | GET | `/api/auth/me/` | **Oui** | Utilisateur connecté (US02) |
+| GET | `/api/evenements/` | Non | Catalogue public des événements (US04) |
+
+## GET `/api/evenements/` – Catalogue des événements (US04)
+
+Accessible **sans authentification**. Retourne les événements visibles du catalogue, triés par
+`date_debut` croissante (puis `id`) et paginés.
+
+Règles de visibilité :
+
+| Statut | Catalogue par défaut | Avec `?passes=1` |
+|---|---|---|
+| `PUBLIE`, `COMPLET`, `EN_COURS` | Affiché | Masqué |
+| `TERMINE` | Masqué | Affiché |
+| `BROUILLON`, `EN_ATTENTE`, `ANNULE` | Jamais affiché | Jamais affiché |
+
+Calcul de `places_restantes` :
+
+- vaut toujours `0` lorsque le statut est `COMPLET` ;
+- vaut `null` si `capacite` n'est pas définie ;
+- sinon vaut `max(0, capacite - inscriptions confirmées)` (les inscriptions `LISTE_ATTENTE` et
+  `ANNULEE` ne sont pas décomptées).
+
+### Paramètres de requête
+
+| Paramètre | Type | Défaut | Description |
+|---|---|---|---|
+| `categorie` | entier | - | Filtre par identifiant de catégorie. Une valeur non numérique renvoie une liste vide. |
+| `recherche` (ou `q`) | string | - | Recherche insensible à la casse dans `titre` et `lieu`. |
+| `passes` | string | - | `1`, `true` ou `oui` pour afficher uniquement les événements `TERMINE`. |
+| `page` | entier | `1` | Numéro de page. |
+| `page_size` | entier | `12` | Nombre d'éléments par page (maximum `50`). |
+
+### Exemple de requête
+
+```http
+GET /api/evenements/?categorie=1&recherche=IA&page=1&page_size=12
+
 | POST | `/api/evenements/` | **Oui** (ORGANISATEUR, PROFESSEUR) | Création d'un événement (US07) |
 | GET | `/api/evenements/<id>/` | Non si public (`PUBLIE`, `COMPLET`, `EN_COURS`, `TERMINE`), sinon **Oui** (organisateur de l'événement) | Détail d'un événement (US08) |
 | PATCH | `/api/evenements/<id>/` | **Oui** (organisateur de l'événement) | Modification d'un événement (US08) |
