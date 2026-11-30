@@ -192,7 +192,6 @@ def test_refus_sans_motif_400(client_api, admin_user, organisateur):
     [
         Evenement.Statut.BROUILLON,
         Evenement.Statut.PUBLIE,
-        Evenement.Statut.REFUSE,
         Evenement.Statut.ANNULE,
     ],
 )

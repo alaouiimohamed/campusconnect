@@ -162,7 +162,6 @@ class Evenement(models.Model):
         BROUILLON = "BROUILLON", "Brouillon"
         EN_ATTENTE = "EN_ATTENTE", "En attente de validation"
         PUBLIE = "PUBLIE", "Publié"
-        REFUSE = "REFUSE", "Refusé"
         COMPLET = "COMPLET", "Complet"
         EN_COURS = "EN_COURS", "En cours"
         TERMINE = "TERMINE", "Terminé"

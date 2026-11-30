@@ -132,7 +132,6 @@ EVENEMENT_INTROUVABLE = "Événement introuvable."
 STATUTS_MODIFIABLES = (
     Evenement.Statut.BROUILLON,
     Evenement.Statut.EN_ATTENTE,
-    Evenement.Statut.REFUSE,
     *STATUTS_A_REVALIDER,
 )
 LIBELLES_NON_MODIFIABLES = {
