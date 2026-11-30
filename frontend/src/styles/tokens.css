@@ -29,6 +29,8 @@
   --color-danger: #b42318;
   --color-border: #eadccb;
   --shadow-card: 0 8px 24px rgb(120 84 48 / 14%);
+  /* Voile derrière une boîte de dialogue (US10) : noir à 50 % */
+  --color-backdrop: rgb(0 0 0 / 50%);
 
   /* Jetons par rôle – thème clair (le thème sombre est hors MVP 1) */
   /* Fond des boutons */
