@@ -58,6 +58,7 @@ class EvenementPagination(PageNumberPagination):
     page_size_query_param = "page_size"
     max_page_size = 50
 
+
 def _parser_date_filtre(valeur, nom_champ):
     try:
         date_val = parse_date(valeur)
@@ -68,6 +69,7 @@ def _parser_date_filtre(valeur, nom_champ):
             {nom_champ: ["Date invalide : utilisez le format YYYY-MM-DD."]}
         )
     return date_val
+
 
 class EvenementListCreateView(generics.ListCreateAPIView):
     """GET et POST /api/evenements/ (US04 & US07).
@@ -142,7 +144,7 @@ class EvenementListCreateView(generics.ListCreateAPIView):
             queryset = queryset.filter(
                 date_debut__date__lte=_parser_date_filtre(date_fin_param, "date_fin")
             )
-            
+
         recherche = (params.get("recherche") or params.get("q") or "").strip()
         if recherche:
             queryset = queryset.filter(
