@@ -8,7 +8,7 @@ from .views import (
     EvenementListCreateView,
     EvenementValidationView,
     HealthView,
-    InscriptionCreateView,
+    InscriptionView,
     MesInscriptionsView,
 )
 
@@ -32,7 +32,7 @@ urlpatterns = [
     ),
     path(
         "evenements/<int:pk>/inscription/",
-        InscriptionCreateView.as_view(),
+        InscriptionView.as_view(),
         name="evenement-inscription",
     ),
     path(

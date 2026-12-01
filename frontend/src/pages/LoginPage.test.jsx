@@ -84,7 +84,7 @@ describe("LoginPage – affichage", () => {
     const nav = screen.getByRole("navigation", { name: "Navigation de la connexion" });
     expect(
       within(nav).getByRole("link", { name: /Retour aux événements/ }),
-    ).toHaveAttribute("href", "/");
+    ).toHaveAttribute("href", "/evenements");
     expect(
       within(nav).getByRole("link", { name: "Accéder à l'espace organisateur" }),
     ).toHaveAttribute("href", "/organisateur/inscription");
