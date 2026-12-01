@@ -43,9 +43,6 @@ urlpatterns = [
         "evenements/<int:pk>/participants/",
         EvenementParticipantsView.as_view(),
         name="evenement-participants",
-        "evenements/<int:pk>/validation/",
-        EvenementValidationView.as_view(),
-        name="evenement-validation",
     ),
     path(
         "evenements/<int:pk>/validation/",
