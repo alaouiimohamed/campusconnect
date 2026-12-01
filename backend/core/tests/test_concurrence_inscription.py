@@ -11,7 +11,7 @@ from rest_framework.test import APIClient
 from accounts.models import User
 from core.models import Categorie, Evenement, Inscription, Organisateur
 
-pytestmark = pytest.mark.django_db(transaction=True)
+pytestmark = pytest.mark.django_db(transaction=True, serialized_rollback=True)
 
 
 def _creer_contexte(capacite=1, nb_etudiants=5):
