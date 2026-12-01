@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { capacityLabel, withPlacesRestantes } from "../components/event/capacity";
 import InscriptionButton from "../components/event/InscriptionButton";
+import SiteHeader from "../components/layout/SiteHeader";
 import { getEvenementPublic } from "../services/evenements";
 import "./CataloguePage.css";
 
@@ -75,47 +76,50 @@ export default function EventDetailPage() {
       "Impossible de joindre le serveur. Vérifiez votre connexion internet puis réessayez.";
 
   return (
-    <main className="catalogue">
-      <Link className="catalogue__back" to="/evenements">
-        <span aria-hidden="true">← </span>Retour aux événements
-      </Link>
-      {loading && (
-        <p className="catalogue__status" role="status">
-          Chargement de l'événement…
-        </p>
-      )}
-      {evenement && (
-        <>
-          <h1 className="catalogue__title">{titre}</h1>
-          <dl className="event-detail__facts">
-            <div>
-              <dt>Date</dt>
-              <dd>
-                <time dateTime={evenement.date_debut}>{eventDate(evenement)}</time>
-              </dd>
-            </div>
-            <div>
-              <dt>Lieu</dt>
-              <dd>{evenement.lieu}</dd>
-            </div>
-            <div>
-              <dt>Places</dt>
-              <dd data-testid="places-restantes">{capacityLabel(evenement)}</dd>
-            </div>
-          </dl>
-          <InscriptionButton
-            key={evenement.id}
-            evenement={evenement}
-            onRegistered={handlePlacesChange}
-            onCancelled={handlePlacesChange}
-          />
-        </>
-      )}
-      {!loading && result.error && (
-        <div className="catalogue__alert" role="alert">
-          <p>Erreur : {errorMessage}</p>
-        </div>
-      )}
-    </main>
+    <>
+      <SiteHeader />
+      <main className="catalogue">
+        <Link className="catalogue__back" to="/evenements">
+          <span aria-hidden="true">← </span>Retour aux événements
+        </Link>
+        {loading && (
+          <p className="catalogue__status" role="status">
+            Chargement de l'événement…
+          </p>
+        )}
+        {evenement && (
+          <>
+            <h1 className="catalogue__title">{titre}</h1>
+            <dl className="event-detail__facts">
+              <div>
+                <dt>Date</dt>
+                <dd>
+                  <time dateTime={evenement.date_debut}>{eventDate(evenement)}</time>
+                </dd>
+              </div>
+              <div>
+                <dt>Lieu</dt>
+                <dd>{evenement.lieu}</dd>
+              </div>
+              <div>
+                <dt>Places</dt>
+                <dd data-testid="places-restantes">{capacityLabel(evenement)}</dd>
+              </div>
+            </dl>
+            <InscriptionButton
+              key={evenement.id}
+              evenement={evenement}
+              onRegistered={handlePlacesChange}
+              onCancelled={handlePlacesChange}
+            />
+          </>
+        )}
+        {!loading && result.error && (
+          <div className="catalogue__alert" role="alert">
+            <p>Erreur : {errorMessage}</p>
+          </div>
+        )}
+      </main>
+    </>
   );
 }

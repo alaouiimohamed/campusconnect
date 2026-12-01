@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { PublishedEventCard } from "../components/event/EventCard";
+import SiteHeader from "../components/layout/SiteHeader";
 import {
   CATALOGUE_PAGE_SIZE,
   getCatalogue,
@@ -127,159 +128,162 @@ export default function CataloguePage() {
   else if (error?.isNetworkError) errorMessage = MESSAGES.network;
 
   return (
-    <main className="catalogue">
-      <h1 ref={titleRef} className="catalogue__title" tabIndex={-1}>
-        Événements
-      </h1>
+    <>
+      <SiteHeader />
+      <main className="catalogue">
+        <h1 ref={titleRef} className="catalogue__title" tabIndex={-1}>
+          Événements
+        </h1>
 
-      <form
-        key={recherche}
-        className="catalogue__search"
-        role="search"
-        onSubmit={handleSearch}
-      >
-        <label className="catalogue__label" htmlFor="catalogue-recherche">
-          Rechercher un événement ou un lieu
-        </label>
-        <div className="catalogue__search-row">
-          <input
-            id="catalogue-recherche"
-            name="recherche"
-            type="search"
-            className="catalogue__input"
-            defaultValue={recherche}
-            placeholder="Ex. Atelier IA, Amphi A"
-          />
-          <button type="submit" className="catalogue__button">
-            Rechercher
-          </button>
-        </div>
-      </form>
-
-      <div
-        className="catalogue__categories"
-        role="group"
-        aria-labelledby="catalogue-categories-label"
-      >
-        <p id="catalogue-categories-label" className="catalogue__label">
-          Catégorie
-        </p>
-        <ul className="catalogue__chips">
-          <li>
-            <button
-              type="button"
-              className="catalogue__chip"
-              aria-pressed={!categorie}
-              onClick={() => updateParams({ categorie: "" })}
-            >
-              Tous
+        <form
+          key={recherche}
+          className="catalogue__search"
+          role="search"
+          onSubmit={handleSearch}
+        >
+          <label className="catalogue__label" htmlFor="catalogue-recherche">
+            Rechercher un événement ou un lieu
+          </label>
+          <div className="catalogue__search-row">
+            <input
+              id="catalogue-recherche"
+              name="recherche"
+              type="search"
+              className="catalogue__input"
+              defaultValue={recherche}
+              placeholder="Ex. Atelier IA, Amphi A"
+            />
+            <button type="submit" className="catalogue__button">
+              Rechercher
             </button>
-          </li>
-          {categories.map((item) => (
-            <li key={item.id}>
+          </div>
+        </form>
+
+        <div
+          className="catalogue__categories"
+          role="group"
+          aria-labelledby="catalogue-categories-label"
+        >
+          <p id="catalogue-categories-label" className="catalogue__label">
+            Catégorie
+          </p>
+          <ul className="catalogue__chips">
+            <li>
               <button
                 type="button"
                 className="catalogue__chip"
-                aria-pressed={categorie === String(item.id)}
-                onClick={() => updateParams({ categorie: item.id })}
+                aria-pressed={!categorie}
+                onClick={() => updateParams({ categorie: "" })}
               >
-                {item.nom}
+                Tous
               </button>
             </li>
-          ))}
-        </ul>
-        {categoriesLoading && (
-          <p className="catalogue__muted">Chargement des catégories…</p>
-        )}
-        {!categoriesLoading && categoriesResult.error && (
+            {categories.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className="catalogue__chip"
+                  aria-pressed={categorie === String(item.id)}
+                  onClick={() => updateParams({ categorie: item.id })}
+                >
+                  {item.nom}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {categoriesLoading && (
+            <p className="catalogue__muted">Chargement des catégories…</p>
+          )}
+          {!categoriesLoading && categoriesResult.error && (
+            <div className="catalogue__alert" role="alert">
+              <p>Erreur : {MESSAGES.categories}</p>
+              <button
+                type="button"
+                className="catalogue__button"
+                onClick={() => setCategoriesAttempt((value) => value + 1)}
+              >
+                Réessayer
+              </button>
+            </div>
+          )}
+        </div>
+
+        <p className="catalogue__status" role="status">
+          {loading ? "Chargement des événements…" : data && countLabel(count)}
+        </p>
+
+        {error && (
           <div className="catalogue__alert" role="alert">
-            <p>Erreur : {MESSAGES.categories}</p>
-            <button
-              type="button"
-              className="catalogue__button"
-              onClick={() => setCategoriesAttempt((value) => value + 1)}
-            >
-              Réessayer
-            </button>
+            <p>Erreur : {errorMessage}</p>
+            {error.status === 404 && page > 1 ? (
+              <button
+                type="button"
+                className="catalogue__button"
+                onClick={() => goToPage(1)}
+              >
+                Revenir à la première page
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="catalogue__button"
+                onClick={() => setAttempt((value) => value + 1)}
+              >
+                Réessayer
+              </button>
+            )}
           </div>
         )}
-      </div>
 
-      <p className="catalogue__status" role="status">
-        {loading ? "Chargement des événements…" : data && countLabel(count)}
-      </p>
+        {data && events.length === 0 && (
+          <div className="catalogue__empty">
+            <p>
+              {hasFilters
+                ? "Aucun événement ne correspond à votre recherche."
+                : "Aucun événement à venir pour le moment."}
+            </p>
+            {hasFilters && (
+              <Link className="catalogue__reset" to="/evenements">
+                Afficher tous les événements
+              </Link>
+            )}
+          </div>
+        )}
 
-      {error && (
-        <div className="catalogue__alert" role="alert">
-          <p>Erreur : {errorMessage}</p>
-          {error.status === 404 && page > 1 ? (
+        {events.length > 0 && (
+          <ul className="catalogue__grid">
+            {events.map((evenement) => (
+              <li key={evenement.id}>
+                <PublishedEventCard evenement={evenement} headingLevel={2} />
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {data && totalPages > 1 && (
+          <nav className="catalogue__pagination" aria-label="Pagination">
             <button
               type="button"
-              className="catalogue__button"
-              onClick={() => goToPage(1)}
+              className="catalogue__page-button"
+              disabled={page <= 1}
+              onClick={() => goToPage(page - 1)}
             >
-              Revenir à la première page
+              <span aria-hidden="true">← </span>Page précédente
             </button>
-          ) : (
+            <p className="catalogue__page">
+              Page {page} sur {totalPages}
+            </p>
             <button
               type="button"
-              className="catalogue__button"
-              onClick={() => setAttempt((value) => value + 1)}
+              className="catalogue__page-button"
+              disabled={page >= totalPages}
+              onClick={() => goToPage(page + 1)}
             >
-              Réessayer
+              Page suivante<span aria-hidden="true"> →</span>
             </button>
-          )}
-        </div>
-      )}
-
-      {data && events.length === 0 && (
-        <div className="catalogue__empty">
-          <p>
-            {hasFilters
-              ? "Aucun événement ne correspond à votre recherche."
-              : "Aucun événement à venir pour le moment."}
-          </p>
-          {hasFilters && (
-            <Link className="catalogue__reset" to="/evenements">
-              Afficher tous les événements
-            </Link>
-          )}
-        </div>
-      )}
-
-      {events.length > 0 && (
-        <ul className="catalogue__grid">
-          {events.map((evenement) => (
-            <li key={evenement.id}>
-              <PublishedEventCard evenement={evenement} headingLevel={2} />
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {data && totalPages > 1 && (
-        <nav className="catalogue__pagination" aria-label="Pagination">
-          <button
-            type="button"
-            className="catalogue__page-button"
-            disabled={page <= 1}
-            onClick={() => goToPage(page - 1)}
-          >
-            <span aria-hidden="true">← </span>Page précédente
-          </button>
-          <p className="catalogue__page">
-            Page {page} sur {totalPages}
-          </p>
-          <button
-            type="button"
-            className="catalogue__page-button"
-            disabled={page >= totalPages}
-            onClick={() => goToPage(page + 1)}
-          >
-            Page suivante<span aria-hidden="true"> →</span>
-          </button>
-        </nav>
-      )}
-    </main>
+          </nav>
+        )}
+      </main>
+    </>
   );
 }

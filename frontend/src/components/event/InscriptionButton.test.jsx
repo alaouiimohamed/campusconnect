@@ -77,6 +77,15 @@ function places() {
   return screen.getByTestId("places-restantes");
 }
 
+/**
+ * Contenu principal de la page (<main>), sans la barre de navigation :
+ * pour vérifier qu'aucun autre bouton que ceux de l'inscription n'y figure
+ * (la barre affiche « Déconnexion » pour un utilisateur connecté).
+ */
+function principal() {
+  return within(screen.getByRole("main"));
+}
+
 describe("InscriptionButton – visiteur et autres rôles", () => {
   it("visiteur : « Se connecter pour s'inscrire » puis retour à l'événement", async () => {
     const { user, router } = setup({
@@ -121,7 +130,7 @@ describe("InscriptionButton – visiteur et autres rôles", () => {
           "Les inscriptions aux événements sont réservées aux étudiants.",
         ),
       ).toBeInTheDocument();
-      expect(screen.queryByRole("button")).not.toBeInTheDocument();
+      expect(principal().queryByRole("button")).not.toBeInTheDocument();
       expect(callsTo(fetchSpy, MES)).toHaveLength(0);
     },
   );
@@ -151,9 +160,11 @@ describe("InscriptionButton – étudiant, avant l'inscription", () => {
     setup({ mes: { status: 200, body: [inscription("CONFIRMEE")] } });
 
     expect(await screen.findByText("Inscrit")).toBeInTheDocument();
-    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
-      "Annuler mon inscription",
-    ]);
+    expect(
+      principal()
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Annuler mon inscription"]);
   });
 
   it("en liste d'attente : position affichée, seul « Quitter la liste d'attente »", async () => {
@@ -162,9 +173,11 @@ describe("InscriptionButton – étudiant, avant l'inscription", () => {
     expect(
       await screen.findByText("En liste d'attente, position 2"),
     ).toBeInTheDocument();
-    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
-      "Quitter la liste d'attente",
-    ]);
+    expect(
+      principal()
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Quitter la liste d'attente"]);
   });
 
   it("ignore une inscription annulée et celles des autres événements", async () => {
@@ -194,7 +207,7 @@ describe("InscriptionButton – étudiant, avant l'inscription", () => {
     expect(
       await screen.findByText("Les inscriptions sont fermées pour cet événement."),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(principal().queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("signale l'échec de la vérification et permet de réessayer", async () => {
@@ -706,7 +719,7 @@ describe("InscriptionButton – annulation (US10)", () => {
 
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(screen.getByText("Inscrit")).toBeInTheDocument();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(principal().queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("400 : message de l'API, focus sur l'erreur, état relu", async () => {
