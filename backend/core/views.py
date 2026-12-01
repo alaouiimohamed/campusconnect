@@ -17,6 +17,7 @@ from .permissions import (
     EstEtudiantMesInscriptions,
     EstOrganisateurOuProfesseur,
     EstOrganisateurProprietaire,
+    EstOrganisateurProprietaireParticipants,
 )
 from .serializers import (
     STATUTS_CATALOGUE,
@@ -26,6 +27,7 @@ from .serializers import (
     EvenementUpdateSerializer,
     InscriptionSerializer,
     MesInscriptionSerializer,
+    ParticipantSerializer,
 )
 from .statuts import STATUTS_A_REVALIDER, STATUTS_PUBLICS
 
@@ -292,3 +294,69 @@ class CategorieDetailView(generics.RetrieveUpdateDestroyAPIView):
                 status=status.HTTP_409_CONFLICT,
             )
         return super().destroy(request, *args, **kwargs)
+
+
+class EvenementParticipantsView(APIView):
+    """GET /api/evenements/<id>/participants/ : participants et compteurs (US11).
+
+    Réservé à l'organisateur propriétaire de l'événement (401 sans jeton,
+    404 si l'événement n'existe pas, 403 sinon).
+    Filtre optionnel : ?statut=CONFIRMEE|LISTE_ATTENTE|ANNULEE.
+    Par défaut, renvoie les inscriptions actives (CONFIRMEE et LISTE_ATTENTE).
+    """
+
+    permission_classes = [IsAuthenticated, EstOrganisateurProprietaireParticipants]
+
+    def get(self, request, pk):
+        evenement = Evenement.objects.filter(pk=pk).first()
+        if evenement is None:
+            raise NotFound(EVENEMENT_INTROUVABLE)
+        self.check_object_permissions(request, evenement)
+
+        statuts_valides = set(Inscription.Statut.values)
+        statut_filtre = (request.query_params.get("statut") or "").strip().upper()
+        if statut_filtre and statut_filtre not in statuts_valides:
+            return Response(
+                {
+                    "statut": [
+                        "Statut invalide : choisissez CONFIRMEE, "
+                        "LISTE_ATTENTE ou ANNULEE."
+                    ]
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        compteurs = evenement.inscriptions.aggregate(
+            nb_inscrits_confirmes=Count(
+                "id", filter=Q(statut=Inscription.Statut.CONFIRMEE)
+            ),
+            nb_liste_attente=Count(
+                "id", filter=Q(statut=Inscription.Statut.LISTE_ATTENTE)
+            ),
+        )
+        nb_confirmes = compteurs["nb_inscrits_confirmes"]
+        nb_attente = compteurs["nb_liste_attente"]
+
+        inscriptions = evenement.inscriptions.select_related("user").order_by(
+            "date_inscription", "id"
+        )
+        if statut_filtre:
+            inscriptions = inscriptions.filter(statut=statut_filtre)
+        else:
+            inscriptions = inscriptions.exclude(statut=Inscription.Statut.ANNULEE)
+
+        return Response(
+            {
+                "evenement": {
+                    "id": evenement.pk,
+                    "titre": evenement.titre,
+                    "statut": evenement.statut,
+                    "capacite": evenement.capacite,
+                },
+                "nb_inscrits_confirmes": nb_confirmes,
+                "nb_liste_attente": nb_attente,
+                "places_restantes": places_restantes(evenement, nb_confirmes),
+                "participants": ParticipantSerializer(inscriptions, many=True).data,
+            },
+            status=status.HTTP_200_OK,
+        )

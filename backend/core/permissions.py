@@ -51,6 +51,14 @@ class EstOrganisateurProprietaire(BasePermission):
         )
 
 
+class EstOrganisateurProprietaireParticipants(EstOrganisateurProprietaire):
+    """Réservé à l'organisateur propriétaire de l'événement (US11)."""
+
+    message = (
+        "Seul l'organisateur de cet événement peut consulter la liste des participants."
+    )
+
+
 class EstAdministrateur(BasePermission):
     """Réservé aux comptes ayant le rôle ADMIN."""
 
