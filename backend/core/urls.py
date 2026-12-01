@@ -6,6 +6,7 @@ from .views import (
     EvenementDetailView,
     EvenementEnAttenteListView,
     EvenementListCreateView,
+    EvenementParticipantsView,
     EvenementValidationView,
     HealthView,
     InscriptionView,
@@ -24,9 +25,24 @@ urlpatterns = [
         name="evenements-en-attente",
     ),
     path(
+        "evenements/mes/",
+        MesEvenementsView.as_view(),
+        name="mes-evenements",
+    ),
+    path(
+        "evenements/en-attente/",
+        EvenementEnAttenteListView.as_view(),
+        name="evenements-en-attente",
+    ),
+    path(
         "evenements/<int:pk>/",
         EvenementDetailView.as_view(),
         name="evenement-detail",
+    ),
+    path(
+        "evenements/<int:pk>/participants/",
+        EvenementParticipantsView.as_view(),
+        name="evenement-participants",
     ),
     path(
         "evenements/<int:pk>/validation/",

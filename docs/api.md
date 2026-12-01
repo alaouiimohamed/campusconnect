@@ -13,43 +13,20 @@ Base : `http://localhost:8000/api/` en local. Toutes les requêtes et réponses 
 | GET | `/api/auth/me/` | **Oui** | Utilisateur connecté (US02) |
 | GET | `/api/evenements/` | Non | Catalogue public des événements (US04) |
 | GET | `/api/evenements/mes/` | **Oui** (ORGANISATEUR, PROFESSEUR) | Événements de l'organisateur connecté |
+| POST | `/api/evenements/` | **Oui** (ORGANISATEUR, PROFESSEUR) | Création d'un événement (US07) |
+| GET | `/api/evenements/<id>/` | Non si public (`PUBLIE`, `COMPLET`, `EN_COURS`, `TERMINE`), sinon **Oui** (organisateur de l'événement) | Détail d'un événement (US08) |
+| PATCH | `/api/evenements/<id>/` | **Oui** (organisateur de l'événement) | Modification d'un événement (US08) |
+| GET | `/api/evenements/<id>/participants/` | **Oui** (organisateur de l'événement) | Liste des participants et nombre d'inscrits (US11) |
+| POST | `/api/evenements/<id>/inscription/` | **Oui** (ETUDIANT) | Inscription à un événement (US09) |
+| DELETE | `/api/evenements/<id>/inscription/` | **Oui** (ETUDIANT) | Annulation de son inscription (US10) |
+| GET | `/api/inscriptions/mes/` | **Oui** (ETUDIANT) | Inscriptions de l'étudiant connecté (US09) |
+| GET | `/api/categories/` | Non | Liste des catégories |
+| POST | `/api/categories/` | **Oui** (ADMIN) | Créer une catégorie (US15) |
+| GET | `/api/categories/<id>/` | Non | Consulter une catégorie |
+| PATCH/PUT | `/api/categories/<id>/` | **Oui** (ADMIN) | Modifier une catégorie (US15) |
+| DELETE | `/api/categories/<id>/` | **Oui** (ADMIN) | Supprimer une catégorie (US15) |
 
-## GET `/api/evenements/` – Catalogue des événements (US04)
-
-Accessible **sans authentification**. Retourne les événements visibles du catalogue, triés par
-`date_debut` croissante (puis `id`) et paginés.
-
-Règles de visibilité :
-
-| Statut | Catalogue par défaut | Avec `?passes=1` |
-|---|---|---|
-| `PUBLIE`, `COMPLET`, `EN_COURS` | Affiché | Masqué |
-| `TERMINE` | Masqué | Affiché |
-| `BROUILLON`, `EN_ATTENTE`, `ANNULE` | Jamais affiché | Jamais affiché |
-
-Calcul de `places_restantes` (le même que pour `GET /api/evenements/<id>/`) :
-
-- vaut `null` si `capacite` n'est pas définie ;
-- sinon vaut `max(0, capacite - inscriptions confirmées)` (les inscriptions `LISTE_ATTENTE` et
-  `ANNULEE` ne sont pas décomptées), y compris pour un événement `COMPLET` : si sa capacité
-  augmente, la valeur peut être supérieure à `0`. Le frontend affiche « Complet » dès que le
-  statut est `COMPLET` ou que `places_restantes` vaut `0`.
-
-### Paramètres de requête
-
-| Paramètre | Type | Défaut | Description |
-|---|---|---|---|
-| `categorie` | entier | - | Filtre par identifiant de catégorie. Une valeur non numérique renvoie une liste vide. |
-| `recherche` (ou `q`) | string | - | Recherche insensible à la casse dans `titre` et `lieu`. |
-| `passes` | string | - | `1`, `true` ou `oui` pour afficher uniquement les événements `TERMINE`. |
-| `page` | entier | `1` | Numéro de page. |
-| `page_size` | entier | `12` | Nombre d'éléments par page (maximum `50`). |
-
-### Exemple de requête
-
-```http
-GET /api/evenements/?categorie=1&recherche=IA&page=1&page_size=12
-```
+---
 
 ## Authentification (US02)
 
@@ -498,6 +475,45 @@ Une catégorie utilisée par au moins un événement (quel que soit son statut) 
 
 ---
 
+## GET `/api/evenements/` – Catalogue des événements (US04)
+
+Accessible **sans authentification**. Retourne les événements visibles du catalogue, triés par
+`date_debut` croissante (puis `id`) et paginés.
+
+Règles de visibilité :
+
+| Statut | Catalogue par défaut | Avec `?passes=1` |
+|---|---|---|
+| `PUBLIE`, `COMPLET`, `EN_COURS` | Affiché | Masqué |
+| `TERMINE` | Masqué | Affiché |
+| `BROUILLON`, `EN_ATTENTE`, `ANNULE` | Jamais affiché | Jamais affiché |
+
+Calcul de `places_restantes` (le même que pour `GET /api/evenements/<id>/`) :
+
+- vaut `null` si `capacite` n'est pas définie ;
+- sinon vaut `max(0, capacite - inscriptions confirmées)` (les inscriptions `LISTE_ATTENTE` et
+  `ANNULEE` ne sont pas décomptées), y compris pour un événement `COMPLET` : si sa capacité
+  augmente, la valeur peut être supérieure à `0`. Le frontend affiche « Complet » dès que le
+  statut est `COMPLET` ou que `places_restantes` vaut `0`.
+
+### Paramètres de requête
+
+| Paramètre | Type | Défaut | Description |
+|---|---|---|---|
+| `categorie` | entier | - | Filtre par identifiant de catégorie. Une valeur non numérique renvoie une liste vide. |
+| `recherche` (ou `q`) | string | - | Recherche insensible à la casse dans `titre` et `lieu`. |
+| `passes` | string | - | `1`, `true` ou `oui` pour afficher uniquement les événements `TERMINE`. |
+| `page` | entier | `1` | Numéro de page. |
+| `page_size` | entier | `12` | Nombre d'éléments par page (maximum `50`). |
+
+### Exemple de requête
+
+```http
+GET /api/evenements/?categorie=1&recherche=IA&page=1&page_size=12
+```
+
+---
+
 ## POST `/api/evenements/` – Créer un événement (US07)
 
 **Authentification requise**, avec le rôle `ORGANISATEUR` ou `PROFESSEUR` (le professeur utilise
@@ -717,6 +733,86 @@ administrateur) :
 
 ```json
 { "detail": "Seul l'organisateur de cet événement peut le modifier." }
+```
+
+### `404 Not Found`
+
+```json
+{ "detail": "Événement introuvable." }
+```
+
+---
+
+## GET `/api/evenements/<id>/participants/` – Liste des participants et nombre d'inscrits (US11)
+
+**Authentification requise**, réservé à l'**organisateur propriétaire** de l'événement (rôle
+`ORGANISATEUR` ou `PROFESSEUR`).
+
+Par défaut, retourne les inscriptions actives (`CONFIRMEE` et `LISTE_ATTENTE`), triées par ordre
+d'inscription (`date_inscription` croissante, puis `id`). Les coordonnées (`email`) des étudiants
+inscrits sont incluses afin de permettre à l'organisateur de les contacter.
+
+### Paramètres de requête
+
+| Paramètre | Type | Défaut | Description |
+|---|---|---|---|
+| `statut` | string | - | Filtre optionnel : `CONFIRMEE`, `LISTE_ATTENTE` ou `ANNULEE` (`400` sinon). |
+
+### Exemple de requête
+
+```http
+GET /api/evenements/7/participants/
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+```
+
+### `200 OK`
+
+```json
+{
+  "evenement": {
+    "id": 7,
+    "titre": "Atelier Django",
+    "statut": "PUBLIE",
+    "capacite": 5
+  },
+  "nb_inscrits_confirmes": 1,
+  "nb_liste_attente": 1,
+  "places_restantes": 4,
+  "participants": [
+    {
+      "id": 12,
+      "statut": "CONFIRMEE",
+      "date_inscription": "2026-12-01T10:00:00+01:00",
+      "etudiant": {
+        "id": 3,
+        "first_name": "Amina",
+        "last_name": "Benali",
+        "email": "amina.benali@fpk.ac.ma"
+      }
+    }
+  ]
+}
+```
+
+### `400 Bad Request`
+
+Paramètre `statut` invalide :
+
+```json
+{ "statut": ["Statut invalide : choisissez CONFIRMEE, LISTE_ATTENTE ou ANNULEE."] }
+```
+
+### `401 Unauthorized`
+
+Sans jeton, ou jeton invalide ou expiré : mêmes réponses que pour `/api/auth/me/`.
+
+### `403 Forbidden`
+
+Utilisateur connecté qui n'est pas l'organisateur propriétaire de l'événement (autre organisateur,
+étudiant, administrateur) :
+
+```json
+{ "detail": "Seul l'organisateur de cet événement peut consulter la liste des participants." }
 ```
 
 ### `404 Not Found`

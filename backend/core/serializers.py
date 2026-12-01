@@ -333,6 +333,26 @@ class MesInscriptionSerializer(serializers.ModelSerializer):
         return data
 
 
+class ParticipantSerializer(serializers.ModelSerializer):
+    """Élément de GET /api/evenements/<id>/participants/ (US11)."""
+
+    etudiant = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Inscription
+        fields = ["id", "statut", "date_inscription", "etudiant"]
+        read_only_fields = fields
+
+    def get_etudiant(self, obj):
+        user = obj.user
+        return {
+            "id": user.pk,
+            "first_name": user.first_name,
+            "last_name": user.last_name,
+            "email": user.email,
+        }
+
+
 class MesEvenementSerializer(serializers.ModelSerializer):
     """Élément de GET /api/evenements/mes/ (événements de l'organisateur).
 
