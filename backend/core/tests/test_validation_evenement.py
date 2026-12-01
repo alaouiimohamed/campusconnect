@@ -10,6 +10,8 @@ from core.models import Categorie, Evenement, Organisateur
 
 pytestmark = pytest.mark.django_db
 
+MESSAGE_403_VALIDATION = "Seuls les administrateurs peuvent valider les événements."
+
 
 def _creer_evenement(organisateur, statut=Evenement.Statut.EN_ATTENTE, motif_refus=""):
     categorie, _ = Categorie.objects.get_or_create(nom="Conférence")
@@ -86,6 +88,7 @@ def test_liste_en_attente_non_admin_403(client_api, request, role_fixture):
     reponse = client_api.get(url)
 
     assert reponse.status_code == 403
+    assert reponse.data["detail"] == MESSAGE_403_VALIDATION
 
 
 def test_liste_en_attente_admin_200(client_api, admin_user, organisateur):
@@ -128,6 +131,7 @@ def test_validation_non_admin_403(client_api, request, organisateur, role_fixtur
     reponse = client_api.post(url, {"decision": "valider"}, format="json")
 
     assert reponse.status_code == 403
+    assert reponse.data["detail"] == MESSAGE_403_VALIDATION
 
 
 def test_validation_evenement_introuvable_404(client_api, admin_user):
@@ -244,3 +248,25 @@ def test_resoumission_apres_refus_efface_motif(client_api, organisateur):
     assert reponse.data.get("motif_refus", "") == ""
     evenement.refresh_from_db()
     assert evenement.motif_refus == ""
+
+
+def test_organisateur_voit_motif_refus_dans_detail(
+    client_api, admin_user, organisateur
+):
+    evenement = _creer_evenement(organisateur, statut=Evenement.Statut.EN_ATTENTE)
+    motif = "Merci de préciser la salle et le public visé."
+    client_api.force_authenticate(user=admin_user)
+    url_validation = reverse("evenement-validation", kwargs={"pk": evenement.pk})
+    reponse = client_api.post(
+        url_validation,
+        {"decision": "refuser", "motif_refus": motif},
+        format="json",
+    )
+    assert reponse.status_code == 200
+
+    client_api.force_authenticate(user=organisateur.user)
+    reponse = client_api.get(reverse("evenement-detail", kwargs={"pk": evenement.pk}))
+
+    assert reponse.status_code == 200
+    assert reponse.data["statut"] == Evenement.Statut.BROUILLON
+    assert reponse.data["motif_refus"] == motif

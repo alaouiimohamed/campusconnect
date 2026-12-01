@@ -1039,10 +1039,10 @@ Sans jeton, ou jeton invalide ou expiré : mêmes réponses que pour `/api/auth/
 
 ### `403 Forbidden`
 
-Rôle `ETUDIANT`, `ORGANISATEUR` ou `PROFESSEUR` (message actuel de la permission `EstAdministrateur`) :
+Rôle `ETUDIANT`, `ORGANISATEUR` ou `PROFESSEUR` :
 
 ```json
-{ "detail": "Seuls les administrateurs peuvent gérer les catégories." }
+{ "detail": "Seuls les administrateurs peuvent valider les événements." }
 ```
 
 ### `404 Not Found`

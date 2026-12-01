@@ -58,3 +58,9 @@ class EstAdministrateur(BasePermission):
 
     def has_permission(self, request, view):
         return request.user.role in ROLES_ADMINISTRATEUR
+
+
+class EstAdministrateurValidation(EstAdministrateur):
+    """Validation des événements (US14) : même règle, message dédié."""
+
+    message = "Seuls les administrateurs peuvent valider les événements."

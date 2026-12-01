@@ -15,6 +15,7 @@ from .inscriptions import annuler, inscrire, places_restantes
 from .models import Categorie, Evenement, Inscription, Organisateur
 from .permissions import (
     EstAdministrateur,
+    EstAdministrateurValidation,
     EstEtudiant,
     EstEtudiantMesInscriptions,
     EstOrganisateurOuProfesseur,
@@ -307,7 +308,7 @@ class EvenementEnAttenteListView(generics.ListAPIView):
     """GET /api/evenements/en-attente/ : liste des événements à valider (US14)."""
 
     serializer_class = EvenementCreateSerializer
-    permission_classes = [IsAuthenticated, EstAdministrateur]
+    permission_classes = [IsAuthenticated, EstAdministrateurValidation]
 
     def get_queryset(self):
         return (
@@ -327,7 +328,7 @@ class EvenementValidationView(APIView):
     - decision="refuser" -> statut=BROUILLON, motif_refus obligatoire
     """
 
-    permission_classes = [IsAuthenticated, EstAdministrateur]
+    permission_classes = [IsAuthenticated, EstAdministrateurValidation]
 
     def post(self, request, pk):
         with transaction.atomic():
