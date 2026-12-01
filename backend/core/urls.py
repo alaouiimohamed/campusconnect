@@ -7,12 +7,15 @@ from .views import (
     EvenementListCreateView,
     HealthView,
     InscriptionView,
+    MesEvenementsView,
     MesInscriptionsView,
 )
 
 urlpatterns = [
     path("health/", HealthView.as_view(), name="health"),
     path("evenements/", EvenementListCreateView.as_view(), name="evenements"),
+    # Avant evenements/<int:pk>/ : « mes » est une route fixe.
+    path("evenements/mes/", MesEvenementsView.as_view(), name="mes-evenements"),
     path(
         "evenements/<int:pk>/",
         EvenementDetailView.as_view(),

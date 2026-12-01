@@ -15,6 +15,7 @@ from .permissions import (
     EstAdministrateur,
     EstEtudiant,
     EstEtudiantMesInscriptions,
+    EstOrganisateurMesEvenements,
     EstOrganisateurOuProfesseur,
     EstOrganisateurProprietaire,
 )
@@ -25,6 +26,7 @@ from .serializers import (
     EvenementListSerializer,
     EvenementUpdateSerializer,
     InscriptionSerializer,
+    MesEvenementSerializer,
     MesInscriptionSerializer,
 )
 from .statuts import STATUTS_A_REVALIDER, STATUTS_PUBLICS
@@ -255,6 +257,33 @@ class MesInscriptionsView(generics.ListAPIView):
                 )
             )
             .order_by("-date_inscription", "-id")
+        )
+
+
+class MesEvenementsView(generics.ListAPIView):
+    """GET /api/evenements/mes/ : événements de l'organisateur connecté.
+
+    Réservé aux rôles ORGANISATEUR et PROFESSEUR (401 sans jeton, 403
+    sinon). Tous ses événements, quel que soit leur statut, triés par date de
+    début. Liste non paginée.
+    """
+
+    serializer_class = MesEvenementSerializer
+    permission_classes = [IsAuthenticated, EstOrganisateurMesEvenements]
+
+    def get_queryset(self):
+        # La clé primaire d'Organisateur est l'id de l'utilisateur.
+        return (
+            Evenement.objects.filter(organisateur_id=self.request.user.pk)
+            .prefetch_related("categories")
+            .annotate(
+                confirmees=Count(
+                    "inscriptions",
+                    filter=Q(inscriptions__statut=Inscription.Statut.CONFIRMEE),
+                    distinct=True,
+                )
+            )
+            .order_by("date_debut", "id")
         )
 
 
