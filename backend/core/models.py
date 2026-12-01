@@ -178,6 +178,7 @@ class Evenement(models.Model):
     statut = models.CharField(
         max_length=20, choices=Statut.choices, default=Statut.BROUILLON
     )
+    motif_refus = models.TextField(blank=True)
     organisateur = models.ForeignKey(
         Organisateur, on_delete=models.RESTRICT, related_name="evenements"
     )
