@@ -399,6 +399,8 @@ class EvenementParticipantsView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
 class EvenementEnAttenteListView(generics.ListAPIView):
     """GET /api/evenements/en-attente/ : liste des événements à valider (US14)."""
 

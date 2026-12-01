@@ -351,6 +351,8 @@ class ParticipantSerializer(serializers.ModelSerializer):
             "last_name": user.last_name,
             "email": user.email,
         }
+
+
 class MesEvenementSerializer(serializers.ModelSerializer):
     """Élément de GET /api/evenements/mes/ (événements de l'organisateur).
 
