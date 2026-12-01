@@ -1068,6 +1068,10 @@ paginée ; liste vide `[]` s'il n'en a aucun.
 `places_restantes` se calcule comme dans le catalogue : `null` sans capacité, sinon
 `max(0, capacite - inscriptions confirmées)`.
 
+`motif_refus` (US14) n'apparaît que lorsqu'il est renseigné, comme dans
+`GET /api/evenements/<id>/` : c'est le cas d'un événement refusé par l'administrateur (revenu en
+`BROUILLON`). Il disparaît dès que l'organisateur soumet à nouveau l'événement (`EN_ATTENTE`).
+
 ### `200 OK`
 
 ```json
@@ -1081,6 +1085,17 @@ paginée ; liste vide `[]` s'il n'en a aucun.
     "lieu": "Salle 3, FPK",
     "categories": [{ "id": 2, "nom": "Atelier" }],
     "places_restantes": 12
+  },
+  {
+    "id": 9,
+    "titre": "Hackathon IA",
+    "statut": "BROUILLON",
+    "date_debut": "2027-01-20T09:00:00+01:00",
+    "date_fin": "2027-01-20T18:00:00+01:00",
+    "lieu": "Amphi A, FPK",
+    "categories": [{ "id": 1, "nom": "Conférence" }],
+    "places_restantes": 80,
+    "motif_refus": "Merci de préciser la salle et le public visé."
   }
 ]
 ```

@@ -337,7 +337,8 @@ class MesEvenementSerializer(serializers.ModelSerializer):
     """Élément de GET /api/evenements/mes/ (événements de l'organisateur).
 
     `confirmees` (nombre d'inscriptions confirmées) est annoté par la vue,
-    pour éviter une requête par événement.
+    pour éviter une requête par événement. `motif_refus` n'apparaît que
+    lorsqu'il est renseigné, comme dans le détail d'un événement (US14).
     """
 
     categories = CategorieResumeSerializer(many=True, read_only=True)
@@ -352,6 +353,7 @@ class MesEvenementSerializer(serializers.ModelSerializer):
             "date_fin",
             "lieu",
             "categories",
+            "motif_refus",
         ]
         read_only_fields = fields
 
@@ -360,6 +362,8 @@ class MesEvenementSerializer(serializers.ModelSerializer):
         data["places_restantes"] = places_restantes(
             instance, getattr(instance, "confirmees", None)
         )
+        if not instance.motif_refus:
+            data.pop("motif_refus", None)
         return data
 
 
