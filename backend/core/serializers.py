@@ -150,8 +150,9 @@ class EvenementCreateSerializer(serializers.ModelSerializer):
             "categories",
             "statut",
             "organisateur",
+            "motif_refus",
         ]
-        read_only_fields = ["id", "organisateur"]
+        read_only_fields = ["id", "organisateur", "motif_refus"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -183,6 +184,8 @@ class EvenementCreateSerializer(serializers.ModelSerializer):
             instance.categories.all(), many=True
         ).data
         data["organisateur"] = _organisateur(instance.organisateur)
+        if not instance.motif_refus:
+            data.pop("motif_refus", None)
         return data
 
 
@@ -218,12 +221,51 @@ class EvenementUpdateSerializer(EvenementCreateSerializer):
         return attrs
 
     def update(self, instance, validated_data):
-        # Un événement publié ou complet modifié doit être revalidé par
-        # l'administration : il repasse toujours EN_ATTENTE, même si la
-        # requête demande BROUILLON.
         if instance.statut in STATUTS_A_REVALIDER and validated_data:
             validated_data["statut"] = Evenement.Statut.EN_ATTENTE
+        if validated_data.get("statut") == Evenement.Statut.EN_ATTENTE:
+            validated_data["motif_refus"] = ""
         return super().update(instance, validated_data)
+
+
+class EvenementValidationSerializer(serializers.Serializer):
+    """Décision d'un administrateur sur un événement en attente."""
+
+    ACTION_VALIDER = "valider"
+    ACTION_REFUSER = "refuser"
+
+    decision = serializers.ChoiceField(
+        choices=[ACTION_VALIDER, ACTION_REFUSER],
+        error_messages={
+            "required": "Ce champ est obligatoire.",
+            "blank": "Ce champ ne peut pas être vide.",
+            "null": "Ce champ ne peut pas être vide.",
+            "invalid_choice": "Décision invalide : choisissez valider ou refuser.",
+        },
+    )
+    motif_refus = serializers.CharField(
+        required=False,
+        allow_blank=False,
+        trim_whitespace=True,
+        error_messages={
+            "blank": "Le motif de refus ne peut pas être vide.",
+            "null": "Le motif de refus ne peut pas être vide.",
+        },
+    )
+
+    def validate(self, attrs):
+        decision = attrs["decision"]
+        motif_refus = attrs.get("motif_refus")
+
+        if decision == self.ACTION_VALIDER:
+            attrs["motif_refus"] = ""
+            return attrs
+
+        if motif_refus is None or not motif_refus:
+            raise serializers.ValidationError(
+                {"motif_refus": "Le motif de refus est obligatoire."}
+            )
+        return attrs
 
 
 class InscriptionSerializer(serializers.ModelSerializer):

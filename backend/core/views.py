@@ -9,10 +9,13 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.models import User
+
 from .inscriptions import annuler, inscrire, places_restantes
 from .models import Categorie, Evenement, Inscription, Organisateur
 from .permissions import (
     EstAdministrateur,
+    EstAdministrateurValidation,
     EstEtudiant,
     EstEtudiantMesInscriptions,
     EstOrganisateurMesEvenements,
@@ -25,6 +28,7 @@ from .serializers import (
     EvenementCreateSerializer,
     EvenementListSerializer,
     EvenementUpdateSerializer,
+    EvenementValidationSerializer,
     InscriptionSerializer,
     MesEvenementSerializer,
     MesInscriptionSerializer,
@@ -171,10 +175,16 @@ class EvenementDetailView(generics.RetrieveUpdateAPIView):
         if evenement is None:
             raise NotFound(EVENEMENT_INTROUVABLE)
         user = self.request.user
+        est_admin = bool(
+            user
+            and user.is_authenticated
+            and (user.role == User.Role.ADMIN or user.is_superuser)
+        )
         if (
             self.request.method != "PATCH"
             and evenement.statut not in STATUTS_PUBLICS
             and evenement.organisateur_id != user.pk
+            and not est_admin
         ):
             raise NotFound(EVENEMENT_INTROUVABLE)
         self.check_object_permissions(self.request, evenement)
@@ -321,3 +331,67 @@ class CategorieDetailView(generics.RetrieveUpdateDestroyAPIView):
                 status=status.HTTP_409_CONFLICT,
             )
         return super().destroy(request, *args, **kwargs)
+
+
+class EvenementEnAttenteListView(generics.ListAPIView):
+    """GET /api/evenements/en-attente/ : liste des événements à valider (US14)."""
+
+    serializer_class = EvenementCreateSerializer
+    permission_classes = [IsAuthenticated, EstAdministrateurValidation]
+
+    def get_queryset(self):
+        return (
+            Evenement.objects.filter(statut=Evenement.Statut.EN_ATTENTE)
+            .select_related("organisateur__user")
+            .prefetch_related("categories")
+            .order_by("date_debut", "id")
+        )
+
+
+class EvenementValidationView(APIView):
+    """POST /api/evenements/<id>/validation/ : validation ou refus par l'admin (US14).
+
+    Réservé au rôle ADMIN (401 sans jeton, 403 sinon). L'événement doit être
+    au statut EN_ATTENTE (400 sinon) :
+    - decision="valider" -> statut=PUBLIE, motif_refus=""
+    - decision="refuser" -> statut=BROUILLON, motif_refus obligatoire
+    """
+
+    permission_classes = [IsAuthenticated, EstAdministrateurValidation]
+
+    def post(self, request, pk):
+        with transaction.atomic():
+            evenement = (
+                Evenement.objects.select_for_update()
+                .select_related("organisateur__user")
+                .filter(pk=pk)
+                .first()
+            )
+            if evenement is None:
+                raise NotFound(EVENEMENT_INTROUVABLE)
+
+            if evenement.statut != Evenement.Statut.EN_ATTENTE:
+                return Response(
+                    {
+                        "detail": "Seuls les événements en attente de validation "
+                        "peuvent être validés ou refusés."
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            serializer = EvenementValidationSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+
+            decision = serializer.validated_data["decision"]
+            if decision == EvenementValidationSerializer.ACTION_VALIDER:
+                evenement.statut = Evenement.Statut.PUBLIE
+                evenement.motif_refus = ""
+            else:
+                evenement.statut = Evenement.Statut.BROUILLON
+                evenement.motif_refus = serializer.validated_data["motif_refus"]
+
+            evenement.save(update_fields=["statut", "motif_refus"])
+
+        data = EvenementCreateSerializer(evenement).data
+        data["motif_refus"] = evenement.motif_refus
+        return Response(data, status=status.HTTP_200_OK)

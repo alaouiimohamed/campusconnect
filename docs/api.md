@@ -49,18 +49,7 @@ Calcul de `places_restantes` (le même que pour `GET /api/evenements/<id>/`) :
 
 ```http
 GET /api/evenements/?categorie=1&recherche=IA&page=1&page_size=12
-
-| POST | `/api/evenements/` | **Oui** (ORGANISATEUR, PROFESSEUR) | Création d'un événement (US07) |
-| GET | `/api/evenements/<id>/` | Non si public (`PUBLIE`, `COMPLET`, `EN_COURS`, `TERMINE`), sinon **Oui** (organisateur de l'événement) | Détail d'un événement (US08) |
-| PATCH | `/api/evenements/<id>/` | **Oui** (organisateur de l'événement) | Modification d'un événement (US08) |
-| POST | `/api/evenements/<id>/inscription/` | **Oui** (ETUDIANT) | Inscription à un événement (US09) |
-| DELETE | `/api/evenements/<id>/inscription/` | **Oui** (ETUDIANT) | Annulation de son inscription (US10) |
-| GET | `/api/inscriptions/mes/` | **Oui** (ETUDIANT) | Inscriptions de l'étudiant connecté (US09) |
-| GET | `/api/categories/` | Non | Liste des catégories |
-| POST | `/api/categories/` | **Oui** (ADMIN) | Créer une catégorie (US15) |
-| GET | `/api/categories/<id>/` | Non | Consulter une catégorie |
-| PATCH/PUT | `/api/categories/<id>/` | **Oui** (ADMIN) | Modifier une catégorie (US15) |
-| DELETE | `/api/categories/<id>/` | **Oui** (ADMIN) | Supprimer une catégorie (US15) |
+```
 
 ## Authentification (US02)
 
