@@ -333,6 +333,36 @@ class MesInscriptionSerializer(serializers.ModelSerializer):
         return data
 
 
+class MesEvenementSerializer(serializers.ModelSerializer):
+    """Élément de GET /api/evenements/mes/ (événements de l'organisateur).
+
+    `confirmees` (nombre d'inscriptions confirmées) est annoté par la vue,
+    pour éviter une requête par événement.
+    """
+
+    categories = CategorieResumeSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Evenement
+        fields = [
+            "id",
+            "titre",
+            "statut",
+            "date_debut",
+            "date_fin",
+            "lieu",
+            "categories",
+        ]
+        read_only_fields = fields
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["places_restantes"] = places_restantes(
+            instance, getattr(instance, "confirmees", None)
+        )
+        return data
+
+
 class EvenementListSerializer(serializers.ModelSerializer):
     """Représentation d'un événement dans le catalogue public (US04)."""
 
