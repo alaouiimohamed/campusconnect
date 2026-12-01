@@ -4,16 +4,29 @@ from .views import (
     CategorieDetailView,
     CategorieListCreateView,
     EvenementDetailView,
+    EvenementEnAttenteListView,
     EvenementListCreateView,
     EvenementParticipantsView,
+    EvenementValidationView,
     HealthView,
     InscriptionView,
+    MesEvenementsView,
     MesInscriptionsView,
 )
 
 urlpatterns = [
     path("health/", HealthView.as_view(), name="health"),
     path("evenements/", EvenementListCreateView.as_view(), name="evenements"),
+    path(
+        "evenements/mes/",
+        MesEvenementsView.as_view(),
+        name="mes-evenements",
+    ),
+    path(
+        "evenements/en-attente/",
+        EvenementEnAttenteListView.as_view(),
+        name="evenements-en-attente",
+    ),
     path(
         "evenements/<int:pk>/",
         EvenementDetailView.as_view(),
@@ -23,6 +36,11 @@ urlpatterns = [
         "evenements/<int:pk>/participants/",
         EvenementParticipantsView.as_view(),
         name="evenement-participants",
+    ),
+    path(
+        "evenements/<int:pk>/validation/",
+        EvenementValidationView.as_view(),
+        name="evenement-validation",
     ),
     path(
         "evenements/<int:pk>/inscription/",
