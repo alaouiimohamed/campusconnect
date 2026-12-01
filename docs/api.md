@@ -12,6 +12,7 @@ Base : `http://localhost:8000/api/` en local. Toutes les requêtes et réponses 
 | POST | `/api/auth/logout/` | Non | Déconnexion : jeton de rafraîchissement en liste noire (US02) |
 | GET | `/api/auth/me/` | **Oui** | Utilisateur connecté (US02) |
 | GET | `/api/evenements/` | Non | Catalogue public des événements (US04) |
+| GET | `/api/evenements/mes/` | **Oui** (ORGANISATEUR, PROFESSEUR) | Événements de l'organisateur connecté |
 | POST | `/api/evenements/` | **Oui** (ORGANISATEUR, PROFESSEUR) | Création d'un événement (US07) |
 | GET | `/api/evenements/<id>/` | Non si public (`PUBLIE`, `COMPLET`, `EN_COURS`, `TERMINE`), sinon **Oui** (organisateur de l'événement) | Détail d'un événement (US08) |
 | PATCH | `/api/evenements/<id>/` | **Oui** (organisateur de l'événement) | Modification d'un événement (US08) |
@@ -1003,4 +1004,47 @@ plus récente à la plus ancienne. Liste vide `[]` s'il n'en a aucune.
     }
   }
 ]
+```
+
+---
+
+## GET `/api/evenements/mes/` – Mes événements
+
+**Authentification requise**, rôles `ORGANISATEUR` et `PROFESSEUR` uniquement.
+
+Tous les événements de l'utilisateur connecté, **quel que soit leur statut** (`BROUILLON`,
+`EN_ATTENTE`, `PUBLIE`, `COMPLET`, `EN_COURS`, `TERMINE`, `ANNULE`), triés par `date_debut`
+croissante (puis `id`). Les événements des autres organisateurs ne sont jamais renvoyés. Liste non
+paginée ; liste vide `[]` s'il n'en a aucun.
+
+`places_restantes` se calcule comme dans le catalogue : `null` sans capacité, sinon
+`max(0, capacite - inscriptions confirmées)`.
+
+### `200 OK`
+
+```json
+[
+  {
+    "id": 7,
+    "titre": "Atelier IA générative",
+    "statut": "PUBLIE",
+    "date_debut": "2026-12-15T14:00:00+01:00",
+    "date_fin": "2026-12-15T17:00:00+01:00",
+    "lieu": "Salle 3, FPK",
+    "categories": [{ "id": 2, "nom": "Atelier" }],
+    "places_restantes": 12
+  }
+]
+```
+
+### `401 Unauthorized`
+
+Sans jeton, ou jeton invalide ou expiré : mêmes réponses que pour `/api/auth/me/`.
+
+### `403 Forbidden`
+
+Rôle `ETUDIANT` ou `ADMIN` :
+
+```json
+{ "detail": "Seuls les organisateurs et les professeurs ont des événements." }
 ```
