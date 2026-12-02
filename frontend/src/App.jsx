@@ -65,9 +65,11 @@ export default function App() {
               colors={["#1e847f", "#ecc19c"]}
               rainbow={false}
               colorSpeed={0.35}
-              intensity={0.75}
-              force={0.8}
+              intensity={0.55}
+              force={0.65}
               size={0.85}
+              trail={0.8}
+              clickStrength={0.35}
               quality="low"
               theme="light"
               intro={false}

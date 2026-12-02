@@ -269,6 +269,7 @@ function SplashCursor({
   glow = 0,
   quality = "high",
   clickSplash = true,
+  clickStrength = 1,
   intro = true,
   contained = false,
   theme = "dark",
@@ -298,6 +299,8 @@ function SplashCursor({
       glow: clamp(glow, 0, 1),
       quality: QUALITY[quality] ? quality : "high",
       clickSplash,
+      // Éclaboussure au clic : couleur, poussée et taille (1 = d'origine).
+      clickStrength: Math.max(0, clickStrength),
       contained,
       light: theme === "light",
     }),
@@ -315,6 +318,7 @@ function SplashCursor({
       glow,
       quality,
       clickSplash,
+      clickStrength,
       contained,
       theme,
     ],
@@ -775,20 +779,22 @@ function SplashCursor({
       gl.uniform1i(u.uTarget, velocity.read.attach(0));
       gl.uniform1f(u.aspectRatio, aspect);
       gl.uniform2f(u.point, x, y);
-      gl.uniform1f(u.radius, radiusFor(3));
-      gl.uniform1f(u.strength, 1100 * s.force);
+      // La taille suit la racine de la force : un clic plus doux reste
+      // visible mais s'étale moins.
+      gl.uniform1f(u.radius, radiusFor(3 * Math.sqrt(s.clickStrength)));
+      gl.uniform1f(u.strength, 1100 * s.force * s.clickStrength);
       gl.uniform1f(u.seed, seed);
       blit(velocity.write);
       velocity.swap();
       const offset = Math.random();
-      const amount = 1.6 * s.intensity;
+      const amount = 1.6 * s.intensity * s.clickStrength;
       const first = inkFor(colorAt(offset, now), amount);
       const second = inkFor(colorAt(offset + 0.3, now), amount);
       u = getProgramUniforms("crown");
       gl.uniform1i(u.uTarget, dye.read.attach(0));
       gl.uniform1f(u.aspectRatio, aspect);
       gl.uniform2f(u.point, x, y);
-      gl.uniform1f(u.radius, radiusFor(1.6));
+      gl.uniform1f(u.radius, radiusFor(1.6 * Math.sqrt(s.clickStrength)));
       gl.uniform3f(u.colorA, first[0], first[1], first[2]);
       gl.uniform3f(u.colorB, second[0], second[1], second[2]);
       gl.uniform1f(u.seed, seed);
