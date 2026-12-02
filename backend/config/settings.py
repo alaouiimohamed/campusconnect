@@ -18,12 +18,23 @@ env = environ.Env(
     CORS_ALLOWED_ORIGINS=(list, ["http://localhost:5173"]),
     DB_CONN_MAX_AGE=(int, 60),
     FRONTEND_URL=(str, "http://localhost:5173"),
+    CSRF_TRUSTED_ORIGINS=(list, []),
 )
 environ.Env.read_env(BASE_DIR / ".env")
 
 SECRET_KEY = env("SECRET_KEY")
 DEBUG = env("DEBUG")
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
+# Origines HTTPS autorisées pour les formulaires (admin Django en production,
+# par exemple https://campusconnect-api.vercel.app).
+CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
+
+# Derrière le proxy HTTPS de l'hébergeur (Vercel) : la requête d'origine est
+# en HTTPS même si Django la reçoit en HTTP.
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 INSTALLED_APPS = [
     "django.contrib.admin",

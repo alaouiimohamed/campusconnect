@@ -1,0 +1,8 @@
+# Fichiers à ne pas envoyer à Vercel.
+node_modules/
+dist/
+.env
+.env.*
+# Outil de test local : injecte un jeton depuis l'URL et redirige vers
+# n'importe quelle adresse. Ne doit jamais être publié.
+public/__qa-login.html

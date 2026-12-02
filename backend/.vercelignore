@@ -1,0 +1,16 @@
+# Fichiers à ne pas envoyer à Vercel (secrets, environnements locaux, caches).
+.env
+.env.*
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+staticfiles/
+**/tests/
+
+# Configuration des outils (black, ruff, pytest) : sans table [project],
+# Vercel la prendrait pour la liste des dépendances au lieu de requirements.txt.
+pyproject.toml
+requirements-dev.txt
