@@ -12,6 +12,7 @@ from rest_framework.test import APIClient
 
 from core.inscriptions import places_restantes
 from core.models import Categorie, Evenement, Inscription, Paiement
+from core.paiements import cle_idempotence
 
 CHECKOUT = "/api/evenements/{}/paiement/checkout/"
 WEBHOOK = "/api/paiements/stripe/webhook/"
@@ -84,6 +85,10 @@ def test_checkout_reserves_capacity_and_reuses_pending_session(
     assert "payment_method_types" not in calls[0]
     assert calls[0]["line_items"][0]["price_data"]["currency"] == "mad"
     assert calls[0]["line_items"][0]["price_data"]["unit_amount"] == 5000
+    # Clé d'idempotence unique d'une base à l'autre (pas seulement l'id).
+    paiement = Paiement.objects.get(user=etudiant, evenement=evenement)
+    assert calls[0]["idempotency_key"] == cle_idempotence(paiement)
+    assert calls[0]["idempotency_key"].startswith(f"synapse-paiement-{paiement.pk}-")
     assert places_restantes(evenement) == 0
     assert (
         Paiement.objects.get(user=etudiant, evenement=evenement).statut == "EN_ATTENTE"

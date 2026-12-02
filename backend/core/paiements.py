@@ -29,6 +29,20 @@ def _valeur(objet, cle, defaut=None):
     return getattr(objet, cle, defaut)
 
 
+def cle_idempotence(paiement):
+    """Clé d'idempotence Stripe d'un paiement.
+
+    L'identifiant seul ne suffit pas : plusieurs bases (développement local,
+    production, base remise à zéro) partagent le même compte Stripe et
+    numérotent leurs paiements à partir de 1. Stripe garde les clés 24 h et
+    refuse une clé déjà vue avec d'autres paramètres. La date de création
+    (fixe pour un paiement donné) rend la clé unique tout en restant stable
+    si la même demande est renvoyée.
+    """
+    horodatage = int(paiement.date_creation.timestamp() * 1_000_000)
+    return f"synapse-paiement-{paiement.pk}-{horodatage}"
+
+
 def _session_creer_checkout(paiement):
     stripe.api_key = settings.STRIPE_SECRET_KEY
     debut_frontend = settings.FRONTEND_URL.rstrip("/")
@@ -54,7 +68,7 @@ def _session_creer_checkout(paiement):
         success_url=(f"{debut_frontend}/paiement/retour?payment_id={paiement.pk}"),
         cancel_url=(f"{debut_frontend}/evenements/{evenement.pk}?paiement=annule"),
         expires_at=int(paiement.expire_le.timestamp()),
-        idempotency_key=f"campusconnect-paiement-{paiement.pk}",
+        idempotency_key=cle_idempotence(paiement),
     )
     if not session.url:
         raise stripe.StripeError("Stripe Checkout n'a pas renvoyé d'URL.")
