@@ -134,3 +134,20 @@ def test_champs_et_places_restantes(organisateur):
     ]
     # Seules les inscriptions CONFIRMEE sont décomptées.
     assert element["places_restantes"] == 7
+
+
+def test_motif_refus_present_seulement_si_renseigne(organisateur):
+    motif = "Merci de préciser la salle et le public visé."
+    refuse = creer_evenement(
+        organisateur, statut=Statut.BROUILLON, date_debut=dans(2), motif_refus=motif
+    )
+    sans_motif = creer_evenement(
+        organisateur, statut=Statut.BROUILLON, date_debut=dans(5)
+    )
+
+    reponse = client_pour(organisateur.user).get(MES)
+
+    assert reponse.status_code == 200
+    par_id = {e["id"]: e for e in reponse.json()}
+    assert par_id[refuse.id]["motif_refus"] == motif
+    assert "motif_refus" not in par_id[sans_motif.id]
