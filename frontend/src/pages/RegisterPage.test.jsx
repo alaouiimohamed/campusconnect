@@ -86,7 +86,7 @@ describe("RegisterPage – affichage", () => {
     const nav = screen.getByRole("navigation", { name: "Navigation de l'inscription" });
     expect(
       within(nav).getByRole("link", { name: "Retour aux événements" }),
-    ).toHaveAttribute("href", "/");
+    ).toHaveAttribute("href", "/evenements");
     expect(
       within(nav).getByText("Vous organisez des événements ?"),
     ).toBeInTheDocument();

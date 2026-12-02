@@ -1,0 +1,76 @@
+/* Boîte de confirmation (US10). Uniquement des variables de tokens.css ;
+   règles d'accessibilité : docs/design-tokens.md, section 3. */
+.confirm-dialog__backdrop {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  /* Voile semi-transparent : le fond reste visible mais inactif */
+  background-color: var(--color-backdrop);
+}
+
+.confirm-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: var(--content-max-width);
+  padding: var(--space-6);
+  border-radius: var(--radius-card);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  color: var(--color-text);
+}
+
+.confirm-dialog__title {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+.confirm-dialog__body {
+  color: var(--color-text);
+}
+
+.confirm-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.confirm-dialog__button {
+  min-height: var(--touch-target-min);
+  padding: var(--space-2) var(--space-6);
+  border-radius: var(--radius-button);
+  font: inherit;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+/* Bouton sans conséquence : blanc, texte noir */
+.confirm-dialog__button--secondary {
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+}
+
+/* Action irréversible : rouge sur blanc (contraste 6,5:1), bordure épaisse
+   et libellé explicite : la couleur n'est pas la seule information */
+.confirm-dialog__button--danger {
+  border: var(--border-width-error) solid var(--color-danger);
+  background-color: var(--color-surface);
+  color: var(--color-danger);
+}
+
+.confirm-dialog__button[aria-disabled="true"] {
+  cursor: progress;
+}
+
+.confirm-dialog__button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-action);
+  outline-offset: var(--focus-ring-offset);
+}

@@ -11,7 +11,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from core.inscriptions import inscrire
-from core.models import Categorie, Evenement, Inscription, Organisateur
+from core.models import Categorie, Evenement, Inscription
 
 User = get_user_model()
 Statut = Evenement.Statut
@@ -43,15 +43,7 @@ def client_pour(user=None):
     return client
 
 
-@pytest.fixture
-def organisateur(db):
-    user = creer_utilisateur("contact@bde-fpk.org", User.Role.ORGANISATEUR)
-    return Organisateur.objects.create(user=user, organisation="BDE de la FPK")
-
-
-@pytest.fixture
-def etudiant(db):
-    return creer_utilisateur("amina.benali@usms.ac.ma")
+# Fixtures `organisateur` et `etudiant` : voir conftest.py (partagées avec US10).
 
 
 def creer_evenement(organisateur, statut=Statut.PUBLIE, capacite=40, **champs):

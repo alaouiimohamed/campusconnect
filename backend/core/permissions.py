@@ -34,6 +34,12 @@ class EstOrganisateurOuProfesseur(BasePermission):
         return request.user.role in ROLES_ORGANISATEUR
 
 
+class EstOrganisateurMesEvenements(EstOrganisateurOuProfesseur):
+    """Liste « Mes événements », réservée aux organisateurs et professeurs."""
+
+    message = "Seuls les organisateurs et les professeurs ont des événements."
+
+
 class EstOrganisateurProprietaire(BasePermission):
     """Réservé à l'organisateur de l'événement (US08).
 
@@ -58,3 +64,9 @@ class EstAdministrateur(BasePermission):
 
     def has_permission(self, request, view):
         return request.user.role in ROLES_ADMINISTRATEUR
+
+
+class EstAdministrateurValidation(EstAdministrateur):
+    """Validation des événements (US14) : même règle, message dédié."""
+
+    message = "Seuls les administrateurs peuvent valider les événements."

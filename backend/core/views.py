@@ -4,24 +4,33 @@ from django.db import DatabaseError, connection, transaction
 from django.db.models import Count, Q
 from rest_framework import generics, status
 from rest_framework.exceptions import NotFound
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .inscriptions import inscrire, places_restantes
+from accounts.models import User
+
+from .inscriptions import annuler, inscrire, places_restantes
 from .models import Categorie, Evenement, Inscription, Organisateur
 from .permissions import (
     EstAdministrateur,
+    EstAdministrateurValidation,
     EstEtudiant,
     EstEtudiantMesInscriptions,
+    EstOrganisateurMesEvenements,
     EstOrganisateurOuProfesseur,
     EstOrganisateurProprietaire,
 )
 from .serializers import (
+    STATUTS_CATALOGUE,
     CategorieSerializer,
     EvenementCreateSerializer,
+    EvenementListSerializer,
     EvenementUpdateSerializer,
+    EvenementValidationSerializer,
     InscriptionSerializer,
+    MesEvenementSerializer,
     MesInscriptionSerializer,
 )
 from .statuts import STATUTS_A_REVALIDER, STATUTS_PUBLICS
@@ -49,17 +58,69 @@ class HealthView(APIView):
         return Response({"status": "ok"})
 
 
-class EvenementCreateView(generics.CreateAPIView):
-    """POST /api/evenements/ : création d'un événement (US07).
+class EvenementPagination(PageNumberPagination):
+    page_size = 12
+    page_size_query_param = "page_size"
+    max_page_size = 50
 
-    Réservé aux rôles ORGANISATEUR et PROFESSEUR (401 sans jeton, 403 sinon).
-    L'organisateur est l'utilisateur connecté ; un professeur (ou un compte
-    créé sans profil, par exemple depuis l'admin) reçoit son profil
-    Organisateur à sa première création, dans la même transaction.
+
+class EvenementListCreateView(generics.ListCreateAPIView):
+    """GET et POST /api/evenements/ (US04 & US07).
+
+    GET : catalogue public, trié par date_debut croissante, paginé.
+    - Par défaut : PUBLIE, COMPLET, EN_COURS.
+    - Avec ?passes=1 : uniquement TERMINE.
+    - BROUILLON, EN_ATTENTE et ANNULE ne sont jamais retournés.
+    Filtres : ?categorie=<id>, ?recherche=<texte> (ou ?q=<texte>), ?passes=1.
+
+    POST : création d'un événement, réservée aux rôles ORGANISATEUR et
+    PROFESSEUR (401 sans jeton, 403 sinon).
     """
 
-    serializer_class = EvenementCreateSerializer
-    permission_classes = [IsAuthenticated, EstOrganisateurOuProfesseur]
+    pagination_class = EvenementPagination
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [IsAuthenticated(), EstOrganisateurOuProfesseur()]
+        return [AllowAny()]
+
+    def get_serializer_class(self):
+        if self.request.method == "POST":
+            return EvenementCreateSerializer
+        return EvenementListSerializer
+
+    def get_queryset(self):
+        params = self.request.query_params
+        passes = (params.get("passes") or "").strip().lower() in ("1", "true", "oui")
+        statuts = (Evenement.Statut.TERMINE,) if passes else STATUTS_CATALOGUE
+
+        queryset = (
+            Evenement.objects.filter(statut__in=statuts)
+            .select_related("organisateur__user")
+            .prefetch_related("categories")
+            .annotate(
+                nb_inscrits_confirmes=Count(
+                    "inscriptions",
+                    filter=Q(inscriptions__statut=Inscription.Statut.CONFIRMEE),
+                    distinct=True,
+                )
+            )
+            .order_by("date_debut", "id")
+        )
+
+        categorie_id = (params.get("categorie") or "").strip()
+        if categorie_id:
+            if not categorie_id.isdigit():
+                return queryset.none()
+            queryset = queryset.filter(categories__id=int(categorie_id)).distinct()
+
+        recherche = (params.get("recherche") or params.get("q") or "").strip()
+        if recherche:
+            queryset = queryset.filter(
+                Q(titre__icontains=recherche) | Q(lieu__icontains=recherche)
+            )
+
+        return queryset
 
     def perform_create(self, serializer):
         with transaction.atomic():
@@ -114,10 +175,16 @@ class EvenementDetailView(generics.RetrieveUpdateAPIView):
         if evenement is None:
             raise NotFound(EVENEMENT_INTROUVABLE)
         user = self.request.user
+        est_admin = bool(
+            user
+            and user.is_authenticated
+            and (user.role == User.Role.ADMIN or user.is_superuser)
+        )
         if (
             self.request.method != "PATCH"
             and evenement.statut not in STATUTS_PUBLICS
             and evenement.organisateur_id != user.pk
+            and not est_admin
         ):
             raise NotFound(EVENEMENT_INTROUVABLE)
         self.check_object_permissions(self.request, evenement)
@@ -148,12 +215,14 @@ class EvenementDetailView(generics.RetrieveUpdateAPIView):
         return Response(serializer.data)
 
 
-class InscriptionCreateView(APIView):
-    """POST /api/evenements/<id>/inscription/ : inscription d'un étudiant (US09).
+class InscriptionView(APIView):
+    """Inscription d'un étudiant à un événement : /api/evenements/<id>/inscription/.
+
+    - POST : inscription (US09), 201 ;
+    - DELETE : annulation (US10), 200 ; l'inscription passe ANNULEE.
 
     Réservé au rôle ETUDIANT (401 sans jeton, 403 sinon). Les règles et le
-    verrou contre la double attribution de la dernière place sont dans
-    core.inscriptions.inscrire.
+    verrou sur l'événement sont dans core.inscriptions (inscrire, annuler).
     """
 
     permission_classes = [IsAuthenticated, EstEtudiant]
@@ -164,6 +233,13 @@ class InscriptionCreateView(APIView):
         data["places_restantes"] = resultat.places_restantes
         data["position_liste_attente"] = resultat.position_liste_attente
         return Response(data, status=status.HTTP_201_CREATED)
+
+    def delete(self, request, pk):
+        resultat = annuler(request.user, pk)
+        data = InscriptionSerializer(resultat.inscription).data
+        data["places_restantes"] = resultat.places_restantes
+        data["position_liste_attente"] = None
+        return Response(data, status=status.HTTP_200_OK)
 
 
 class MesInscriptionsView(generics.ListAPIView):
@@ -191,6 +267,33 @@ class MesInscriptionsView(generics.ListAPIView):
                 )
             )
             .order_by("-date_inscription", "-id")
+        )
+
+
+class MesEvenementsView(generics.ListAPIView):
+    """GET /api/evenements/mes/ : événements de l'organisateur connecté.
+
+    Réservé aux rôles ORGANISATEUR et PROFESSEUR (401 sans jeton, 403
+    sinon). Tous ses événements, quel que soit leur statut, triés par date de
+    début. Liste non paginée.
+    """
+
+    serializer_class = MesEvenementSerializer
+    permission_classes = [IsAuthenticated, EstOrganisateurMesEvenements]
+
+    def get_queryset(self):
+        # La clé primaire d'Organisateur est l'id de l'utilisateur.
+        return (
+            Evenement.objects.filter(organisateur_id=self.request.user.pk)
+            .prefetch_related("categories")
+            .annotate(
+                confirmees=Count(
+                    "inscriptions",
+                    filter=Q(inscriptions__statut=Inscription.Statut.CONFIRMEE),
+                    distinct=True,
+                )
+            )
+            .order_by("date_debut", "id")
         )
 
 
@@ -228,3 +331,67 @@ class CategorieDetailView(generics.RetrieveUpdateDestroyAPIView):
                 status=status.HTTP_409_CONFLICT,
             )
         return super().destroy(request, *args, **kwargs)
+
+
+class EvenementEnAttenteListView(generics.ListAPIView):
+    """GET /api/evenements/en-attente/ : liste des événements à valider (US14)."""
+
+    serializer_class = EvenementCreateSerializer
+    permission_classes = [IsAuthenticated, EstAdministrateurValidation]
+
+    def get_queryset(self):
+        return (
+            Evenement.objects.filter(statut=Evenement.Statut.EN_ATTENTE)
+            .select_related("organisateur__user")
+            .prefetch_related("categories")
+            .order_by("date_debut", "id")
+        )
+
+
+class EvenementValidationView(APIView):
+    """POST /api/evenements/<id>/validation/ : validation ou refus par l'admin (US14).
+
+    Réservé au rôle ADMIN (401 sans jeton, 403 sinon). L'événement doit être
+    au statut EN_ATTENTE (400 sinon) :
+    - decision="valider" -> statut=PUBLIE, motif_refus=""
+    - decision="refuser" -> statut=BROUILLON, motif_refus obligatoire
+    """
+
+    permission_classes = [IsAuthenticated, EstAdministrateurValidation]
+
+    def post(self, request, pk):
+        with transaction.atomic():
+            evenement = (
+                Evenement.objects.select_for_update()
+                .select_related("organisateur__user")
+                .filter(pk=pk)
+                .first()
+            )
+            if evenement is None:
+                raise NotFound(EVENEMENT_INTROUVABLE)
+
+            if evenement.statut != Evenement.Statut.EN_ATTENTE:
+                return Response(
+                    {
+                        "detail": "Seuls les événements en attente de validation "
+                        "peuvent être validés ou refusés."
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            serializer = EvenementValidationSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+
+            decision = serializer.validated_data["decision"]
+            if decision == EvenementValidationSerializer.ACTION_VALIDER:
+                evenement.statut = Evenement.Statut.PUBLIE
+                evenement.motif_refus = ""
+            else:
+                evenement.statut = Evenement.Statut.BROUILLON
+                evenement.motif_refus = serializer.validated_data["motif_refus"]
+
+            evenement.save(update_fields=["statut", "motif_refus"])
+
+        data = EvenementCreateSerializer(evenement).data
+        data["motif_refus"] = evenement.motif_refus
+        return Response(data, status=status.HTTP_200_OK)

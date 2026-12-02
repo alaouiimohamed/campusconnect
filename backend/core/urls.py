@@ -3,24 +3,39 @@ from django.urls import path
 from .views import (
     CategorieDetailView,
     CategorieListCreateView,
-    EvenementCreateView,
     EvenementDetailView,
+    EvenementEnAttenteListView,
+    EvenementListCreateView,
+    EvenementValidationView,
     HealthView,
-    InscriptionCreateView,
+    InscriptionView,
+    MesEvenementsView,
     MesInscriptionsView,
 )
 
 urlpatterns = [
     path("health/", HealthView.as_view(), name="health"),
-    path("evenements/", EvenementCreateView.as_view(), name="evenements"),
+    path("evenements/", EvenementListCreateView.as_view(), name="evenements"),
+    # Avant evenements/<int:pk>/ : « mes » est une route fixe.
+    path("evenements/mes/", MesEvenementsView.as_view(), name="mes-evenements"),
+    path(
+        "evenements/en-attente/",
+        EvenementEnAttenteListView.as_view(),
+        name="evenements-en-attente",
+    ),
     path(
         "evenements/<int:pk>/",
         EvenementDetailView.as_view(),
         name="evenement-detail",
     ),
     path(
+        "evenements/<int:pk>/validation/",
+        EvenementValidationView.as_view(),
+        name="evenement-validation",
+    ),
+    path(
         "evenements/<int:pk>/inscription/",
-        InscriptionCreateView.as_view(),
+        InscriptionView.as_view(),
         name="evenement-inscription",
     ),
     path(

@@ -3,8 +3,10 @@ import AuthProvider from "./auth/AuthProvider";
 import AccountChoicePage from "./pages/AccountChoicePage";
 import { ORGANIZER_ROLES } from "./auth/roles";
 import { RedirectIfAuthenticated, RequireAuth } from "./auth/routes";
+import CataloguePage from "./pages/CataloguePage";
 import CreateEventPage from "./pages/CreateEventPage";
 import EditEventPage from "./pages/EditEventPage";
+import EventDetailPage from "./pages/EventDetailPage";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import OrganizerRegisterPage from "./pages/OrganizerRegisterPage";
@@ -16,6 +18,8 @@ export default function App() {
     <AuthProvider>
       <Routes>
         <Route path="/" element={<HomePage />} />
+        <Route path="/evenements" element={<CataloguePage />} />
+        <Route path="/evenements/:id" element={<EventDetailPage />} />
         <Route path="/inscription" element={<RegisterPage />} />
         <Route path="/organisateur/inscription" element={<OrganizerRegisterPage />} />
         <Route

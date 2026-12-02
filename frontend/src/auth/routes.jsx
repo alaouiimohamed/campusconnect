@@ -1,4 +1,5 @@
-import { Navigate, Outlet } from "react-router";
+import { Navigate, Outlet, useSearchParams } from "react-router";
+import { RETURN_PARAM, safeReturnPath } from "./returnPath";
 import { homePathFor } from "./roles";
 import { useAuth } from "./useAuth";
 import "./routes.css";
@@ -27,11 +28,18 @@ export function RequireAuth({ role }) {
   return <Outlet />;
 }
 
-/** Pages réservées aux visiteurs (connexion) : un utilisateur connecté va à son espace. */
+/**
+ * Pages réservées aux visiteurs (connexion) : un utilisateur connecté va à
+ * la page de ?retour= (chemin interne), sinon à son espace.
+ */
 export function RedirectIfAuthenticated() {
   const { status, user } = useAuth();
+  const [searchParams] = useSearchParams();
 
   if (status === "loading") return <SessionLoading />;
-  if (status === "authenticated") return <Navigate to={homePathFor(user)} replace />;
+  if (status === "authenticated") {
+    const returnPath = safeReturnPath(searchParams.get(RETURN_PARAM));
+    return <Navigate to={returnPath ?? homePathFor(user)} replace />;
+  }
   return <Outlet />;
 }

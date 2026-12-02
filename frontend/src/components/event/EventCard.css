@@ -1,176 +1,113 @@
-.event-tile {
+/* Carte d'événement partagée : aperçu du formulaire (US07, US08), catalogue
+   (US04) et page d'accueil. Uniquement des variables de tokens.css. */
+.event-card {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  border-radius: var(--radius-card);
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
   background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
 }
 
-.event-tile__media {
+.event-card__media {
   position: relative;
-  height: 8.5rem;
-  background-color: var(--color-border);
+  width: 100%;
 }
 
-/* Événement sans photo : fond teal, cercle clair et étoiles sable */
-.event-tile__media--plain {
-  overflow: hidden;
-  background: linear-gradient(135deg, var(--color-primary), #2a9a8f);
-}
-
-.event-tile__media--plain::after {
-  content: "";
-  position: absolute;
-  top: -3rem;
-  right: -2rem;
-  width: 9rem;
-  height: 9rem;
-  border-radius: 50%;
-  background-color: rgb(255 255 255 / 12%);
-}
-
-.event-tile__img {
+.event-card__image {
   display: block;
   width: 100%;
-  height: 100%;
+  aspect-ratio: 16 / 9;
   object-fit: cover;
+  border-radius: var(--radius-input);
 }
 
-.event-tile__sparkle {
-  position: absolute;
-  top: var(--space-6);
-  left: var(--space-4);
-  width: 1.75rem;
-  height: 1.75rem;
-  color: var(--color-accent);
-}
-
-.event-tile__category {
-  position: absolute;
-  bottom: var(--space-3);
-  left: var(--space-4);
+/* Étiquettes sable : texte noir uniquement (section 3) */
+.event-card__place,
+.event-card__tag {
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-pill);
   background-color: var(--color-accent);
-  color: var(--color-dark);
-  font-size: 0.75rem;
-  font-weight: var(--font-weight-semibold);
-}
-
-.event-tile__favorite {
-  position: absolute;
-  top: var(--space-2);
-  right: var(--space-2);
-  z-index: 1;
-  display: inline-grid;
-  place-items: center;
-  width: var(--touch-target-min);
-  height: var(--touch-target-min);
-  border: none;
-  border-radius: 50%;
-  background-color: var(--color-surface);
-  color: var(--color-dark);
-  cursor: pointer;
-}
-
-.event-tile__favorite .icon {
-  width: 1.125rem;
-  height: 1.125rem;
-}
-
-.event-tile__favorite[aria-pressed="true"] .icon {
-  color: var(--color-primary);
-  fill: currentColor;
-}
-
-.event-tile__body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4);
-}
-
-.event-tile__date,
-.event-tile__place {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-}
-
-.event-tile__date strong {
   color: var(--color-text);
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
 }
 
-.event-tile__date .icon,
-.event-tile__place .icon {
-  flex-shrink: 0;
-  width: 1rem;
-  height: 1rem;
-  color: var(--color-primary);
+.event-card__place {
+  position: absolute;
+  bottom: var(--space-3);
+  left: var(--space-3);
+  max-width: calc(100% - var(--space-6));
+  overflow-wrap: anywhere;
 }
 
-.event-tile__title {
-  font-size: 1.125rem;
-  line-height: 1.3;
+.event-card__title {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  overflow-wrap: anywhere;
 }
 
-.seats-gauge {
-  display: flex;
-  gap: 3px;
-  margin-top: var(--space-2);
+.event-card__date {
+  color: var(--color-text-muted);
 }
 
-.seats-gauge__cell {
-  flex: 1;
-  height: 0.875rem;
-  border-radius: 3px;
+/* Colonnade de capacité (section 4) : piliers remplis en couleur d'action
+   (places occupées), piliers vides en couleur de bordure. Décorative : le
+   texte de capacité donne la même information. */
+.event-card__pillars {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-1);
+  width: 100%;
+}
+
+.event-card__pillar {
+  height: var(--space-8);
+  border-radius: var(--space-1);
   background-color: var(--color-border);
 }
 
-.seats-gauge__cell--on {
-  background-color: var(--color-primary);
+.event-card__pillar--filled {
+  background-color: var(--color-action);
 }
 
-.event-tile__footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-top: auto;
-  padding-top: var(--space-2);
-}
-
-.event-tile__seats {
+.event-card__capacity {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
 
-.event-tile__action {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch-target-min);
-  padding: var(--space-2) var(--space-6);
-  border: 2px solid var(--color-action);
-  border-radius: var(--radius-button);
-  background-color: var(--color-action);
-  color: var(--color-on-action);
-  font-weight: var(--font-weight-semibold);
+/* Carte cliquable : le titre est le seul lien, étendu à toute la carte. */
+.event-card--link {
+  position: relative;
+}
+
+.event-card__link {
+  color: var(--color-text);
   text-decoration: none;
 }
 
-.event-tile__action--outline {
-  padding-inline: var(--space-4);
-  background-color: var(--color-surface);
-  color: var(--color-brand-text);
+.event-card__link::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: var(--radius-card);
 }
 
-.event-tile__favorite:focus-visible,
-.event-tile__action:focus-visible {
+.event-card__link:hover {
+  text-decoration: underline;
+}
+
+/* Focus clavier visible sur toute la carte (section 3) */
+.event-card__link:focus-visible {
+  outline: none;
+}
+
+.event-card__link:focus-visible::after {
   outline: var(--focus-ring-width) solid var(--color-action);
   outline-offset: var(--focus-ring-offset);
 }

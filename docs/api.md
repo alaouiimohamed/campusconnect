@@ -11,16 +11,58 @@ Base : `http://localhost:8000/api/` en local. Toutes les requêtes et réponses 
 | POST | `/api/auth/refresh/` | Non | Nouveau jeton d'accès (US02) |
 | POST | `/api/auth/logout/` | Non | Déconnexion : jeton de rafraîchissement en liste noire (US02) |
 | GET | `/api/auth/me/` | **Oui** | Utilisateur connecté (US02) |
+| GET | `/api/evenements/` | Non | Catalogue public des événements (US04) |
+| GET | `/api/evenements/mes/` | **Oui** (ORGANISATEUR, PROFESSEUR) | Événements de l'organisateur connecté |
 | POST | `/api/evenements/` | **Oui** (ORGANISATEUR, PROFESSEUR) | Création d'un événement (US07) |
 | GET | `/api/evenements/<id>/` | Non si public (`PUBLIE`, `COMPLET`, `EN_COURS`, `TERMINE`), sinon **Oui** (organisateur de l'événement) | Détail d'un événement (US08) |
 | PATCH | `/api/evenements/<id>/` | **Oui** (organisateur de l'événement) | Modification d'un événement (US08) |
 | POST | `/api/evenements/<id>/inscription/` | **Oui** (ETUDIANT) | Inscription à un événement (US09) |
+| DELETE | `/api/evenements/<id>/inscription/` | **Oui** (ETUDIANT) | Annulation de son inscription (US10) |
+| GET | `/api/evenements/en-attente/` | **Oui** (ADMIN) | Événements en attente de validation (US14) |
+| POST | `/api/evenements/<id>/validation/` | **Oui** (ADMIN) | Valider ou refuser un événement (US14) |
 | GET | `/api/inscriptions/mes/` | **Oui** (ETUDIANT) | Inscriptions de l'étudiant connecté (US09) |
 | GET | `/api/categories/` | Non | Liste des catégories |
 | POST | `/api/categories/` | **Oui** (ADMIN) | Créer une catégorie (US15) |
 | GET | `/api/categories/<id>/` | Non | Consulter une catégorie |
 | PATCH/PUT | `/api/categories/<id>/` | **Oui** (ADMIN) | Modifier une catégorie (US15) |
 | DELETE | `/api/categories/<id>/` | **Oui** (ADMIN) | Supprimer une catégorie (US15) |
+
+## GET `/api/evenements/` – Catalogue des événements (US04)
+
+Accessible **sans authentification**. Retourne les événements visibles du catalogue, triés par
+`date_debut` croissante (puis `id`) et paginés.
+
+Règles de visibilité :
+
+| Statut | Catalogue par défaut | Avec `?passes=1` |
+|---|---|---|
+| `PUBLIE`, `COMPLET`, `EN_COURS` | Affiché | Masqué |
+| `TERMINE` | Masqué | Affiché |
+| `BROUILLON`, `EN_ATTENTE`, `ANNULE` | Jamais affiché | Jamais affiché |
+
+Calcul de `places_restantes` (le même que pour `GET /api/evenements/<id>/`) :
+
+- vaut `null` si `capacite` n'est pas définie ;
+- sinon vaut `max(0, capacite - inscriptions confirmées)` (les inscriptions `LISTE_ATTENTE` et
+  `ANNULEE` ne sont pas décomptées), y compris pour un événement `COMPLET` : si sa capacité
+  augmente, la valeur peut être supérieure à `0`. Le frontend affiche « Complet » dès que le
+  statut est `COMPLET` ou que `places_restantes` vaut `0`.
+
+### Paramètres de requête
+
+| Paramètre | Type | Défaut | Description |
+|---|---|---|---|
+| `categorie` | entier | - | Filtre par identifiant de catégorie. Une valeur non numérique renvoie une liste vide. |
+| `recherche` (ou `q`) | string | - | Recherche insensible à la casse dans `titre` et `lieu`. |
+| `passes` | string | - | `1`, `true` ou `oui` pour afficher uniquement les événements `TERMINE`. |
+| `page` | entier | `1` | Numéro de page. |
+| `page_size` | entier | `12` | Nombre d'éléments par page (maximum `50`). |
+
+### Exemple de requête
+
+```http
+GET /api/evenements/?categorie=1&recherche=IA&page=1&page_size=12
+```
 
 ## Authentification (US02)
 
@@ -714,7 +756,8 @@ Règles, dans l'ordre :
 4. s'il reste des places, l'inscription est `CONFIRMEE` ; sinon elle part en `LISTE_ATTENTE`,
    avec sa position dans la file (ordre d'arrivée ; une inscription réactivée repart en fin de
    file) ;
-5. quand la dernière place est prise, l'événement passe en `COMPLET`.
+5. quand la dernière place est prise, l'événement passe en `COMPLET` (et un événement `COMPLET`
+   qui a encore des places repasse en `PUBLIE`).
 
 Un événement sans capacité (`capacite` vide) a des places illimitées : l'inscription est toujours
 `CONFIRMEE` et `places_restantes` vaut `null`.
@@ -768,7 +811,83 @@ Identifiant inexistant, ou événement `BROUILLON`, `EN_ATTENTE` ou `ANNULE` :
 { "detail": "Événement introuvable." }
 ```
 
-L'annulation d'une inscription fera l'objet de l'US10.
+Pour annuler une inscription : `DELETE` sur la même URL (US10, ci-dessous).
+
+---
+
+## DELETE `/api/evenements/<id>/inscription/` – Annuler son inscription (US10)
+
+**Authentification requise**, rôle `ETUDIANT` uniquement. Pas de corps de requête. Même URL que
+l'inscription : `POST` crée (ou réactive) l'inscription, `DELETE` l'annule.
+
+L'inscription n'est **pas supprimée** : elle passe en `ANNULEE` et reste visible dans
+`GET /api/inscriptions/mes/`. Une nouvelle inscription (`POST`) la réactive.
+
+Règles, dans l'ordre :
+
+1. l'étudiant doit avoir une inscription active (`CONFIRMEE` ou `LISTE_ATTENTE`) à cet
+   événement ; sinon `404` ;
+2. l'annulation est refusée (`400`) si l'événement est `EN_COURS`, `TERMINE` ou `ANNULE`, ou si
+   sa date de début est passée ;
+3. l'inscription passe en `ANNULEE` ;
+4. s'il y a des places libres (une inscription `CONFIRMEE` vient d'être annulée), les premières
+   inscriptions `LISTE_ATTENTE`, par ordre d'arrivée, passent automatiquement en `CONFIRMEE`, une
+   par place libre ;
+5. les positions dans la liste d'attente sont recalculées : elles dépendent de l'ordre d'arrivée,
+   donc une annulation ou une promotion fait avancer les inscriptions suivantes ;
+6. s'il reste des places après la promotion, un événement `COMPLET` repasse en `PUBLIE`.
+
+Un événement `EN_ATTENTE` (événement publié puis modifié, en cours de revalidation, US08) accepte
+l'annulation de ses inscrits.
+
+**Concurrence :** comme pour l'inscription, tout se fait dans une transaction, après un verrou
+`SELECT … FOR UPDATE` sur l'événement : une annulation et une inscription simultanées sur le même
+événement sont traitées l'une après l'autre (pas de place attribuée deux fois).
+
+### `200 OK`
+
+```json
+{
+  "id": 31,
+  "evenement": 7,
+  "statut": "ANNULEE",
+  "date_inscription": "2026-11-30T10:15:00+01:00",
+  "places_restantes": 0,
+  "position_liste_attente": null
+}
+```
+
+`places_restantes` est calculé après l'annulation et l'éventuelle promotion : il vaut `0` si une
+inscription de la liste d'attente a pris la place libérée, `null` si l'événement n'a pas de
+capacité.
+
+### `400 Bad Request`
+
+| Cas | Réponse |
+|---|---|
+| Événement en cours | `{"detail": "Impossible d'annuler : cet événement est en cours."}` |
+| Événement terminé | `{"detail": "Impossible d'annuler : cet événement est terminé."}` |
+| Événement annulé | `{"detail": "Impossible d'annuler : cet événement a été annulé."}` |
+| Date de début passée | `{"detail": "Impossible d'annuler : l'événement a déjà commencé."}` |
+
+### `401 Unauthorized`
+
+Sans jeton, ou jeton invalide ou expiré : mêmes réponses que pour `/api/auth/me/`.
+
+### `403 Forbidden`
+
+Rôle `ORGANISATEUR`, `PROFESSEUR` ou `ADMIN` :
+
+```json
+{ "detail": "Seuls les étudiants peuvent s'inscrire à un événement." }
+```
+
+### `404 Not Found`
+
+| Cas | Réponse |
+|---|---|
+| Identifiant inexistant, ou événement non public sans inscription de l'étudiant | `{"detail": "Événement introuvable."}` |
+| Aucune inscription active (jamais inscrit, ou déjà annulée) | `{"detail": "Vous n'êtes pas inscrit à cet événement."}` |
 
 ---
 
@@ -802,4 +921,193 @@ plus récente à la plus ancienne. Liste vide `[]` s'il n'en a aucune.
     }
   }
 ]
+```
+
+---
+
+## Validation des événements par l'administrateur (US14)
+
+**Authentification requise**, rôle `ADMIN` uniquement, pour les deux endpoints ci-dessous.
+
+Un organisateur soumet son événement en le passant en `EN_ATTENTE` (création ou `PATCH`, US07 et
+US08). L'administrateur le valide (`PUBLIE`) ou le refuse : un refus **remet l'événement en
+`BROUILLON`** (il n'y a pas de statut `REFUSE`) et enregistre le motif dans `motif_refus`.
+
+`motif_refus` est en lecture seule et n'apparaît dans les réponses des événements (dont
+`GET /api/evenements/<id>/`, visible par l'organisateur et l'administrateur pour un `BROUILLON`)
+que lorsqu'il n'est pas vide. Il est effacé quand l'organisateur soumet à nouveau l'événement
+(passage en `EN_ATTENTE`) ou quand l'administrateur le valide.
+
+### GET `/api/evenements/en-attente/` – Événements à valider
+
+Liste non paginée des événements `EN_ATTENTE`, de la date de début la plus proche à la plus
+lointaine. Liste vide `[]` s'il n'y en a aucun.
+
+#### `200 OK`
+
+```json
+[
+  {
+    "id": 7,
+    "titre": "Atelier IA générative",
+    "description": "Découverte des modèles de langage.",
+    "date_debut": "2026-12-15T14:00:00+01:00",
+    "date_fin": "2026-12-15T17:00:00+01:00",
+    "lieu": "Salle 3, FPK",
+    "capacite": 40,
+    "categories": [{ "id": 2, "nom": "Atelier" }],
+    "statut": "EN_ATTENTE",
+    "organisateur": {
+      "id": 2,
+      "first_name": "Youssef",
+      "last_name": "Alami",
+      "organisation": "BDE de la FPK"
+    }
+  }
+]
+```
+
+### POST `/api/evenements/<id>/validation/` – Valider ou refuser un événement
+
+L'événement doit être `EN_ATTENTE`. La décision est prise dans une transaction, après un verrou
+`SELECT … FOR UPDATE` sur l'événement : deux décisions simultanées ne peuvent pas s'appliquer
+toutes les deux.
+
+#### Corps de la requête
+
+| Champ | Type | Obligatoire | Règles |
+|---|---|---|---|
+| `decision` | string | oui | `valider` ou `refuser`. |
+| `motif_refus` | string | si `decision` = `refuser` | Non vide, espaces autour retirés (un motif fait seulement d'espaces est refusé). Ignoré pour `valider`. |
+
+| Décision | Effet |
+|---|---|
+| `valider` | `statut` → `PUBLIE`, `motif_refus` effacé |
+| `refuser` | `statut` → `BROUILLON`, `motif_refus` enregistré |
+
+#### Exemple de requête (refus)
+
+```http
+POST /api/evenements/7/validation/
+Authorization: Bearer <access>
+Content-Type: application/json
+
+{
+  "decision": "refuser",
+  "motif_refus": "Merci de préciser la salle et le public visé."
+}
+```
+
+#### `200 OK`
+
+L'événement mis à jour, avec `motif_refus` toujours présent (chaîne vide après une validation) :
+
+```json
+{
+  "id": 7,
+  "titre": "Atelier IA générative",
+  "description": "Découverte des modèles de langage.",
+  "date_debut": "2026-12-15T14:00:00+01:00",
+  "date_fin": "2026-12-15T17:00:00+01:00",
+  "lieu": "Salle 3, FPK",
+  "capacite": 40,
+  "categories": [{ "id": 2, "nom": "Atelier" }],
+  "statut": "BROUILLON",
+  "organisateur": {
+    "id": 2,
+    "first_name": "Youssef",
+    "last_name": "Alami",
+    "organisation": "BDE de la FPK"
+  },
+  "motif_refus": "Merci de préciser la salle et le public visé."
+}
+```
+
+#### `400 Bad Request`
+
+| Cas | Réponse |
+|---|---|
+| Événement qui n'est pas `EN_ATTENTE` | `{"detail": "Seuls les événements en attente de validation peuvent être validés ou refusés."}` |
+| `decision` absente | `{"decision": ["Ce champ est obligatoire."]}` |
+| `decision` à `null` | `{"decision": ["Ce champ ne peut pas être vide."]}` |
+| `decision` inconnue ou chaîne vide | `{"decision": ["Décision invalide : choisissez valider ou refuser."]}` |
+| Refus sans champ `motif_refus` | `{"motif_refus": ["Le motif de refus est obligatoire."]}` |
+| Refus avec `motif_refus` vide, fait seulement d'espaces ou `null` | `{"motif_refus": ["Le motif de refus ne peut pas être vide."]}` |
+
+### `401 Unauthorized`
+
+Sans jeton, ou jeton invalide ou expiré : mêmes réponses que pour `/api/auth/me/`.
+
+### `403 Forbidden`
+
+Rôle `ETUDIANT`, `ORGANISATEUR` ou `PROFESSEUR` :
+
+```json
+{ "detail": "Seuls les administrateurs peuvent valider les événements." }
+```
+
+### `404 Not Found`
+
+`POST /api/evenements/<id>/validation/` sur un identifiant inexistant :
+
+```json
+{ "detail": "Événement introuvable." }
+```
+
+---
+
+## GET `/api/evenements/mes/` – Mes événements
+
+**Authentification requise**, rôles `ORGANISATEUR` et `PROFESSEUR` uniquement.
+
+Tous les événements de l'utilisateur connecté, **quel que soit leur statut** (`BROUILLON`,
+`EN_ATTENTE`, `PUBLIE`, `COMPLET`, `EN_COURS`, `TERMINE`, `ANNULE`), triés par `date_debut`
+croissante (puis `id`). Les événements des autres organisateurs ne sont jamais renvoyés. Liste non
+paginée ; liste vide `[]` s'il n'en a aucun.
+
+`places_restantes` se calcule comme dans le catalogue : `null` sans capacité, sinon
+`max(0, capacite - inscriptions confirmées)`.
+
+`motif_refus` (US14) n'apparaît que lorsqu'il est renseigné, comme dans
+`GET /api/evenements/<id>/` : c'est le cas d'un événement refusé par l'administrateur (revenu en
+`BROUILLON`). Il disparaît dès que l'organisateur soumet à nouveau l'événement (`EN_ATTENTE`).
+
+### `200 OK`
+
+```json
+[
+  {
+    "id": 7,
+    "titre": "Atelier IA générative",
+    "statut": "PUBLIE",
+    "date_debut": "2026-12-15T14:00:00+01:00",
+    "date_fin": "2026-12-15T17:00:00+01:00",
+    "lieu": "Salle 3, FPK",
+    "categories": [{ "id": 2, "nom": "Atelier" }],
+    "places_restantes": 12
+  },
+  {
+    "id": 9,
+    "titre": "Hackathon IA",
+    "statut": "BROUILLON",
+    "date_debut": "2027-01-20T09:00:00+01:00",
+    "date_fin": "2027-01-20T18:00:00+01:00",
+    "lieu": "Amphi A, FPK",
+    "categories": [{ "id": 1, "nom": "Conférence" }],
+    "places_restantes": 80,
+    "motif_refus": "Merci de préciser la salle et le public visé."
+  }
+]
+```
+
+### `401 Unauthorized`
+
+Sans jeton, ou jeton invalide ou expiré : mêmes réponses que pour `/api/auth/me/`.
+
+### `403 Forbidden`
+
+Rôle `ETUDIANT` ou `ADMIN` :
+
+```json
+{ "detail": "Seuls les organisateurs et les professeurs ont des événements." }
 ```
