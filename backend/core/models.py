@@ -68,6 +68,23 @@ class Categorie(models.Model):
         self.abrv = (self.abrv or "").strip()
 
 
+class CentreInteret(models.Model):
+    """Centre d'intérêt (« Intelligence artificielle », « Sport »…) : choisi
+    par l'étudiant au quiz de première connexion et associé aux événements,
+    il sert aux recommandations."""
+
+    nom = models.CharField(max_length=100, unique=True)
+    slug = models.SlugField(max_length=60, unique=True)
+
+    class Meta:
+        ordering = ["nom"]
+        verbose_name = "centre d'intérêt"
+        verbose_name_plural = "centres d'intérêt"
+
+    def __str__(self):
+        return self.nom
+
+
 # ==========================================
 # 2. Profils, liés en 1-1 à accounts.User
 #    (le rôle est porté par User.role)
@@ -175,10 +192,27 @@ class Evenement(models.Model):
     latitude = models.FloatField(null=True, blank=True)
     longitude = models.FloatField(null=True, blank=True)
     capacite = models.PositiveIntegerField(null=True, blank=True)
+    prix = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
     statut = models.CharField(
         max_length=20, choices=Statut.choices, default=Statut.BROUILLON
     )
     motif_refus = models.TextField(blank=True)
+    # Photo de couverture : URL d'une image hébergée (Unsplash pour les
+    # données de démonstration) et crédit du photographe.
+    image_url = models.URLField(max_length=1000, blank=True)
+    image_credit = models.CharField(max_length=150, blank=True)
+    # Informations pratiques de la page de détail.
+    niveau = models.CharField(max_length=50, blank=True)
+    prerequis = models.CharField(max_length=255, blank=True)
+    # Programme : liste de {"heure": "14:00", "titre": "Accueil"}.
+    programme = models.JSONField(default=list, blank=True)
+    # Recommandations : centres d'intérêt et filières visées par l'événement.
+    centres_interet = models.ManyToManyField(
+        CentreInteret, related_name="evenements", blank=True
+    )
+    filieres = models.ManyToManyField(
+        Filiere, related_name="evenements_cibles", blank=True
+    )
     organisateur = models.ForeignKey(
         Organisateur, on_delete=models.RESTRICT, related_name="evenements"
     )
@@ -207,6 +241,10 @@ class Evenement(models.Model):
 
     def __str__(self):
         return self.titre
+
+    @property
+    def is_paid(self):
+        return self.prix is not None
 
 
 # ==========================================
@@ -241,6 +279,51 @@ class Inscription(models.Model):
 
     def __str__(self):
         return f"{self.user} → {self.evenement}"
+
+
+class Paiement(models.Model):
+    class Statut(models.TextChoices):
+        EN_ATTENTE = "EN_ATTENTE", "En attente"
+        PAYE = "PAYE", "Payé"
+        EXPIRE = "EXPIRE", "Expiré"
+        ECHEC = "ECHEC", "Échec"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="paiements",
+    )
+    evenement = models.ForeignKey(
+        Evenement, on_delete=models.CASCADE, related_name="paiements"
+    )
+    montant = models.DecimalField(max_digits=8, decimal_places=2)
+    devise = models.CharField(max_length=3, default="mad")
+    statut = models.CharField(
+        max_length=12, choices=Statut.choices, default=Statut.EN_ATTENTE
+    )
+    stripe_session_id = models.CharField(
+        max_length=255, unique=True, null=True, blank=True
+    )
+    checkout_url = models.URLField(max_length=2048, blank=True)
+    expire_le = models.DateTimeField()
+    date_creation = models.DateTimeField(auto_now_add=True)
+    date_maj = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-date_creation"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "evenement"],
+                condition=models.Q(statut="EN_ATTENTE"),
+                name="paiement_unique_en_attente",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["evenement", "statut", "expire_le"]),
+        ]
+
+    def __str__(self):
+        return f"{self.user} → {self.evenement} ({self.statut})"
 
 
 class Favori(models.Model):
@@ -283,3 +366,66 @@ class Notification(models.Model):
 
     def __str__(self):
         return f"Notification pour {self.user} : {self.message[:40]}"
+
+
+# ==========================================
+# 5. Préférences de l'étudiant (quiz de première connexion)
+# ==========================================
+class Preferences(models.Model):
+    """Réponses au quiz de première connexion, modifiables depuis le profil.
+
+    Le profil Etudiant (code Apogée obligatoire) reste distinct : ces
+    préférences existent dès la première connexion et servent aux
+    recommandations d'événements.
+    """
+
+    class Niveau(models.TextChoices):
+        L1 = "L1", "Licence 1"
+        L2 = "L2", "Licence 2"
+        L3 = "L3", "Licence 3"
+        M1 = "M1", "Master 1"
+        M2 = "M2", "Master 2"
+        DOCTORAT = "DOCTORAT", "Doctorat"
+
+    class StatutQuiz(models.TextChoices):
+        A_FAIRE = "A_FAIRE", "À faire"
+        COMPLETE = "COMPLETE", "Complété"
+        PASSE = "PASSE", "Passé"
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        primary_key=True,
+        related_name="preferences",
+    )
+    filiere = models.ForeignKey(
+        Filiere,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="preferences",
+    )
+    niveau = models.CharField(max_length=10, choices=Niveau.choices, blank=True)
+    categories = models.ManyToManyField(
+        Categorie, related_name="preferences", blank=True
+    )
+    centres_interet = models.ManyToManyField(
+        CentreInteret, related_name="preferences", blank=True
+    )
+    # Nouveaux événements correspondant aux préférences, et par quel canal.
+    notif_interets = models.BooleanField(default=True)
+    notif_application = models.BooleanField(default=True)
+    notif_email = models.BooleanField(default=False)
+    # Rappel la veille de chaque événement auquel l'étudiant est inscrit.
+    rappel_evenements = models.BooleanField(default=True)
+    statut_quiz = models.CharField(
+        max_length=10, choices=StatutQuiz.choices, default=StatutQuiz.A_FAIRE
+    )
+    date_maj = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "préférences"
+        verbose_name_plural = "préférences"
+
+    def __str__(self):
+        return f"Préférences de {self.user}"

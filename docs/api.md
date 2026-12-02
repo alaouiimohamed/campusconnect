@@ -18,8 +18,15 @@ Base : `http://localhost:8000/api/` en local. Toutes les requêtes et réponses 
 | PATCH | `/api/evenements/<id>/` | **Oui** (organisateur de l'événement) | Modification d'un événement (US08) |
 | POST | `/api/evenements/<id>/inscription/` | **Oui** (ETUDIANT) | Inscription à un événement (US09) |
 | DELETE | `/api/evenements/<id>/inscription/` | **Oui** (ETUDIANT) | Annulation de son inscription (US10) |
+| POST | `/api/evenements/<id>/paiement/checkout/` | **Oui** (ETUDIANT) | Créer ou reprendre un paiement Stripe Checkout |
+| GET | `/api/paiements/<id>/` | **Oui** (ETUDIANT propriétaire) | Vérifier le statut d'un paiement |
+| POST | `/api/paiements/stripe/webhook/` | Signature Stripe | Confirmer ou libérer une réservation |
 | GET | `/api/evenements/en-attente/` | **Oui** (ADMIN) | Événements en attente de validation (US14) |
 | POST | `/api/evenements/<id>/validation/` | **Oui** (ADMIN) | Valider ou refuser un événement (US14) |
+| GET | `/api/notifications/` | **Oui** | Notifications internes de l'utilisateur, 20 par page |
+| GET | `/api/notifications/unread-count/` | **Oui** | Nombre de notifications non lues |
+| POST | `/api/notifications/<id>/read/` | **Oui** | Marquer une de ses notifications comme lue |
+| POST | `/api/notifications/read-all/` | **Oui** | Marquer toutes ses notifications comme lues |
 | GET | `/api/inscriptions/mes/` | **Oui** (ETUDIANT) | Inscriptions de l'étudiant connecté (US09) |
 | GET | `/api/categories/` | Non | Liste des catégories |
 | POST | `/api/categories/` | **Oui** (ADMIN) | Créer une catégorie (US15) |
@@ -43,10 +50,10 @@ Règles de visibilité :
 Calcul de `places_restantes` (le même que pour `GET /api/evenements/<id>/`) :
 
 - vaut `null` si `capacite` n'est pas définie ;
-- sinon vaut `max(0, capacite - inscriptions confirmées)` (les inscriptions `LISTE_ATTENTE` et
-  `ANNULEE` ne sont pas décomptées), y compris pour un événement `COMPLET` : si sa capacité
-  augmente, la valeur peut être supérieure à `0`. Le frontend affiche « Complet » dès que le
-  statut est `COMPLET` ou que `places_restantes` vaut `0`.
+- sinon vaut la capacité moins les inscriptions confirmées et les réservations de paiement
+  actives (les inscriptions `LISTE_ATTENTE` et `ANNULEE` ne sont pas décomptées). Une session de
+  paiement réserve sa place pendant 31 minutes. Le frontend affiche « Complet » dès que le statut
+  est `COMPLET` ou que `places_restantes` vaut `0`.
 
 ### Paramètres de requête
 
@@ -92,6 +99,23 @@ L'API utilise des jetons **JWT** (`djangorestframework-simplejwt`) :
 
 Sur un endpoint protégé, une requête sans jeton, avec un jeton invalide ou expiré, ou pour un
 compte désactivé, reçoit `401 Unauthorized`.
+
+---
+
+## Notifications internes
+
+Lorsqu'un administrateur publie un événement, une notification interne est créée pour chaque
+étudiant actif qui a activé les notifications dans l'application et dont les préférences
+correspondent à l'événement (catégorie, centre d'intérêt ou filière). Les étudiants déjà inscrits
+à l'événement ne reçoivent pas de notification. Une nouvelle validation ne crée pas de doublon.
+L'envoi par e-mail n'est pas inclus.
+
+`GET /api/notifications/` renvoie les notifications de l'utilisateur connecté, les plus récentes
+d'abord, avec `count`, `next`, `previous`, `results` et `unread_count`. Chaque résultat contient
+`id`, `message`, `lu`, `date_creation` et `evenement` (résumé public ou `null`).
+`GET /api/notifications/unread-count/` renvoie `{ "unread_count": 2 }`.
+Les deux actions POST de lecture sont limitées aux notifications de l'utilisateur connecté et sont
+idempotentes.
 
 ---
 
@@ -552,6 +576,7 @@ Règles :
 | `date_fin` | date-heure ISO 8601 | oui | Strictement après `date_debut`. |
 | `lieu` | string | oui | Non vide, 150 caractères max. |
 | `capacite` | entier | oui | Supérieur à 0. |
+| `prix` | décimal ou `null` | non | Prix en MAD, supérieur à 0 et limité à 2 décimales. `null` ou absent signifie gratuit. |
 | `statut` | string | non | `BROUILLON` (défaut) ou `EN_ATTENTE`. |
 
 Les espaces autour des textes sont retirés.
@@ -601,6 +626,7 @@ Content-Type: application/json
 ```
 
 `organisateur.id` est l'identifiant de l'utilisateur ; `organisation` est vide pour un professeur.
+Les représentations d'événement contiennent aussi `prix` et `is_paid`.
 
 ### `400 Bad Request`
 
@@ -826,6 +852,58 @@ Identifiant inexistant, ou événement `BROUILLON`, `EN_ATTENTE` ou `ANNULE` :
 ```
 
 Pour annuler une inscription : `DELETE` sur la même URL (US10, ci-dessous).
+
+Un événement payant (`prix` non nul) ne peut pas être inscrit via cette route : utilisez le
+paiement Checkout décrit ci-dessous. L'annulation en ligne d'un billet payé n'est pas proposée ;
+l'étudiant doit contacter l'organisateur.
+
+---
+
+## Paiements Stripe des événements
+
+Un événement est payant lorsque `prix` est renseigné (MAD, jusqu'à deux décimales). Le prix est
+lu depuis l'événement côté serveur : aucun montant fourni par le navigateur n'est utilisé.
+L'inscription n'est confirmée qu'après la réception d'un webhook Stripe valide ou après
+vérification directe de la session sur la page de retour. La capacité est verrouillée et chaque
+Checkout ouvert conserve une place pendant 31 minutes. Stripe expire également la session après
+ce délai ; le webhook `checkout.session.expired` libère la réservation.
+
+### POST `/api/evenements/<id>/paiement/checkout/`
+
+Authentification requise, rôle `ETUDIANT`. Pas de corps de requête.
+
+- `201 Created` renvoie `{ "payment_id": 12, "checkout_url": "https://checkout.stripe.com/…", "expires_at": "…" }`.
+- Une session encore valide du même étudiant et événement est réutilisée (`200 OK`).
+- Événement gratuit, complet, fermé ou débutant dans moins de 31 minutes : `400` ou `409`.
+- Si Stripe n'est pas configuré, renvoie `503`. Une erreur de création de session renvoie `502`.
+- Une réservation expirée ne bloque pas une nouvelle tentative.
+
+### GET `/api/paiements/<id>/`
+
+Authentification requise, rôle `ETUDIANT`. Un étudiant ne peut lire que ses propres paiements.
+Si le paiement est encore en attente, l'API demande le statut actuel de la session à Stripe et
+confirme l'inscription si le paiement a réussi. Le champ `status` vaut `EN_ATTENTE`, `PAYE`,
+`EXPIRE` ou `ECHEC`.
+
+### Webhook Stripe
+
+`POST /api/paiements/stripe/webhook/` accepte les événements `checkout.session.completed` et
+`checkout.session.expired`. La signature `Stripe-Signature` est vérifiée avec le secret webhook ;
+les appels non signés ou invalides sont refusés. Le traitement d'un événement répété est
+idempotent.
+
+Configuration locale dans `backend/.env` :
+
+```env
+FRONTEND_URL=http://localhost:5173
+STRIPE_SECRET_KEY=rk_test_... # clé restreinte Stripe (mode test), à ne jamais committer
+STRIPE_WEBHOOK_SECRET=whsec_... # affiché par `stripe listen`
+```
+
+Pour le développement, lancer `stripe listen --forward-to localhost:8000/api/paiements/stripe/webhook/`
+et utiliser le secret webhook affiché par Stripe CLI. En production, configurer dans Stripe le
+webhook vers le même endpoint. Le compte Stripe doit être autorisé à accepter les paiements en
+MAD ; cette configuration dépend du compte Stripe et n'est pas vérifiable par l'application.
 
 ---
 
@@ -1125,3 +1203,80 @@ Rôle `ETUDIANT` ou `ADMIN` :
 ```json
 { "detail": "Seuls les organisateurs et les professeurs ont des événements." }
 ```
+
+## Communauté (forum)
+
+Espace de discussion façon Reddit : des **communautés** thématiques que l'on
+rejoint, des **publications** (éventuellement liées à un événement), des
+**commentaires** en fil arborescent et des **votes** +1 / −1.
+
+- La lecture est publique (avec un jeton, les réponses indiquent en plus
+  `est_membre`, `mon_vote` et `peut_supprimer`).
+- Écrire, voter et rejoindre demandent un compte (`401` sinon), quel que soit
+  le rôle.
+- Publier dans une communauté demande d'en être membre ; commenter, non.
+- Le créateur d'une communauté en devient **modérateur**. L'auteur, les
+  modérateurs de la communauté et les administrateurs peuvent supprimer une
+  publication ou un commentaire ; seul l'auteur peut les modifier.
+- Les auteurs sont affichés sous la forme `{ "id", "nom": "Amina B.", "role" }` :
+  l'email n'est jamais exposé.
+
+| Méthode | Endpoint | Rôle |
+|---|---|---|
+| GET | `/api/communautes/` | Liste (`?q=` recherche, `?mes=1` mes communautés), triée par nombre de membres |
+| POST | `/api/communautes/` | Créer : `{ "nom", "description" }` → `201` ; nom unique sans tenir compte de la casse |
+| GET | `/api/communautes/<slug>/` | Détail |
+| POST / DELETE | `/api/communautes/<slug>/adhesion/` | Rejoindre (`201`, `200` si déjà membre) / quitter (`200`) ; renvoie la communauté |
+| GET | `/api/publications/` | Fil paginé (20) : `?communaute=<slug>`, `?evenement=<id>`, `?fil=abonnements`, `?tri=recent\|populaire\|commentes`, `?q=`, `?page=` |
+| POST | `/api/publications/` | `{ "communaute": "<slug>", "titre", "contenu", "evenement": <id> \| null }` → `201` ; `403` si non membre |
+| GET / PATCH / DELETE | `/api/publications/<id>/` | Détail ; modifier `titre` / `contenu` (auteur) ; supprimer (`204`) |
+| POST | `/api/publications/<id>/vote/` | `{ "valeur": 1 \| -1 \| 0 }` (0 annule) → `{ "score", "mon_vote" }` |
+| GET / POST | `/api/publications/<id>/commentaires/` | Liste à plat triée par date (champ `parent`) ; commenter : `{ "contenu", "parent": <id> \| null }` |
+| PATCH / DELETE | `/api/commentaires/<id>/` | Modifier (auteur) ; supprimer (`204`, suppression douce : `supprime: true`, contenu vidé, réponses conservées) |
+| POST | `/api/commentaires/<id>/vote/` | Comme le vote d'une publication |
+
+Erreurs : `404` `{ "detail": "Communauté introuvable." }` (ou `Publication` /
+`Commentaire introuvable.`), `400` champ par champ comme le reste de l'API.
+Seul un événement visible publiquement peut être lié à une publication.
+
+## GET `/api/inscriptions/<id>/billet/` – Billet d'une inscription
+
+Réservé à l'étudiant propriétaire de l'inscription (`401` sans jeton, `403`
+pour un autre rôle, `404` `{ "detail": "Inscription introuvable." }` pour
+l'inscription d'un autre étudiant). Seule une inscription **confirmée** a un
+billet : `409` sinon (liste d'attente, annulée).
+
+### `200 OK`
+
+```json
+{
+  "numero": "SYN-000042",
+  "code": "42:_q5z83FJTgxlX1tuFfNdgcTrueFT-JEovP3HVta-hS0",
+  "date_inscription": "2026-11-05T10:15:00+01:00",
+  "participant": {
+    "prenom": "Amina",
+    "nom": "Benali",
+    "email": "amina.benali@usms.ac.ma",
+    "code_apogee": "20231234",
+    "filiere": "Mathématiques et Informatique",
+    "niveau": "Licence 3"
+  },
+  "evenement": {
+    "id": 7,
+    "titre": "Atelier Git et GitHub",
+    "date_debut": "2026-11-20T14:00:00+01:00",
+    "date_fin": "2026-11-20T16:00:00+01:00",
+    "lieu": "Salle informatique 2, FPK",
+    "statut": "PUBLIE"
+  },
+  "qr_contenu": "SYNAPSE · BILLET\nN° SYN-000042\nParticipant : Amina Benali\n…\nCode : 42:…"
+}
+```
+
+- `code` est signé avec la `SECRET_KEY` (`django.core.signing`, sel
+  `campusconnect.billet`) : il ne peut être ni fabriqué ni modifié.
+  `core.billets.verifier_code(code)` renvoie l'inscription confirmée
+  correspondante, ou `None` (contrôle à l'entrée).
+- `qr_contenu` est le texte encodé dans le QR code du billet : lisible par
+  n'importe quel lecteur de QR code. Le frontend génère le QR code et le
+  billet téléchargeable (PNG) à partir de ces données.

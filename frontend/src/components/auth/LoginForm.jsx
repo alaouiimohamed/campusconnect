@@ -1,7 +1,12 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { RETURN_PARAM, safeReturnPath } from "../../auth/returnPath";
-import { homePathFor } from "../../auth/roles";
+import {
+  RETURN_PARAM,
+  organizerReturnPath,
+  pathAfterLogin,
+  withReturn,
+} from "../../auth/returnPath";
+import { homePathFor, ORGANIZER_ROLES } from "../../auth/roles";
 import { useAuth } from "../../auth/useAuth";
 import FormField from "../form/FormField";
 import { ArrowRightIcon, LockIcon, LogInIcon, MailIcon } from "../icons";
@@ -40,11 +45,12 @@ function messageForError(error) {
 /**
  * Carte « Connexion » (US02) : POST /api/auth/login/ via AuthProvider,
  * puis redirection vers l'espace du rôle (/accueil ou /organisateur), ou
- * vers la page indiquée par ?retour= (chemin interne uniquement).
+ * vers la page indiquée par ?retour= (chemin interne uniquement). Un
+ * étudiant qui n'a pas encore répondu au quiz y passe d'abord (/bienvenue).
  * « Mot de passe oublié ? » fera l'objet d'une tâche séparée.
  */
-export default function LoginForm() {
-  const { login } = useAuth();
+export default function LoginForm({ space = "etudiant" }) {
+  const { login, logout, status, user: authenticatedUser } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const formRef = useRef(null);
@@ -52,6 +58,10 @@ export default function LoginForm() {
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const organizerRoleMismatch =
+    space === "organisateur" &&
+    status === "authenticated" &&
+    !ORGANIZER_ROLES.includes(authenticatedUser?.role);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -82,8 +92,24 @@ export default function LoginForm() {
         email: values.email.trim(),
         password: values.password,
       });
-      const returnPath = safeReturnPath(searchParams.get(RETURN_PARAM));
-      navigate(returnPath ?? homePathFor(user), { replace: true });
+      if (space === "organisateur" && !ORGANIZER_ROLES.includes(user?.role)) {
+        await logout();
+        setSubmitting(false);
+        setFormError(
+          "Ce compte n'est pas autorisé dans l'espace organisateur. Utilisez un compte organisateur ou professeur.",
+        );
+        return;
+      }
+
+      const returnPath = searchParams.get(RETURN_PARAM);
+      navigate(
+        pathAfterLogin(
+          user,
+          space === "organisateur" ? organizerReturnPath(returnPath) : returnPath,
+          homePathFor(user),
+        ),
+        { replace: true },
+      );
     } catch (error) {
       setSubmitting(false);
       setFormError(messageForError(error));
@@ -143,9 +169,11 @@ export default function LoginForm() {
           required
         />
 
-        {formError && (
+        {(formError || organizerRoleMismatch) && (
           <p className="register-card__alert" role="alert">
-            Erreur : {formError}
+            Erreur :{" "}
+            {formError ||
+              "Cette page est réservée aux organisateurs et professeurs. Connectez-vous avec un compte autorisé."}
           </p>
         )}
 
@@ -163,7 +191,13 @@ export default function LoginForm() {
 
       <p className="login-card__footer">
         <span>Pas encore de compte ?</span>{" "}
-        <Link to="/inscription" className="login-card__link">
+        <Link
+          to={withReturn(
+            space === "organisateur" ? "/organisateur/inscription" : "/inscription",
+            searchParams.get(RETURN_PARAM),
+          )}
+          className="login-card__link"
+        >
           Créer un compte
         </Link>
       </p>

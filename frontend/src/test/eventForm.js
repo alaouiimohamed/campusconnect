@@ -21,6 +21,10 @@ export function session(user) {
       body: { access: "access-1", refresh: "refresh-1" },
     },
     "GET /api/auth/me/": { status: 200, body: user },
+    "GET /api/notifications/unread-count/": {
+      status: 200,
+      body: { unread_count: 0 },
+    },
   };
 }
 

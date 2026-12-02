@@ -1,0 +1,488 @@
+/* Accueil de l'étudiant connecté. Uniquement des variables de tokens.css. */
+.student-home {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  width: 100%;
+  max-width: var(--page-max-width);
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-4) var(--space-16);
+}
+
+/* ---------- Bandeau « Bonjour » ---------- */
+.welcome {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  overflow: hidden;
+  padding: var(--space-8) var(--space-6);
+  border-radius: 2rem;
+  background-color: var(--color-accent);
+}
+
+.welcome__circle {
+  position: absolute;
+  top: -6rem;
+  right: 18%;
+  width: 16rem;
+  height: 16rem;
+  border-radius: 50%;
+  background-color: rgb(255 255 255 / 25%);
+}
+
+.welcome__text,
+.welcome__cta {
+  position: relative;
+}
+
+.welcome__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.welcome__title {
+  font-size: var(--font-size-title);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.05;
+}
+
+.welcome__lead {
+  font-size: var(--font-size-lg);
+}
+
+.welcome__interests {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.welcome__interests ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.welcome__link {
+  color: var(--color-dark);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+}
+
+.welcome__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-height);
+  padding: var(--space-3) var(--space-6);
+  border-radius: var(--radius-button);
+  background-color: var(--color-dark);
+  color: var(--color-surface);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+}
+
+.welcome__cta .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  transition: transform 0.2s ease;
+}
+
+.welcome__cta:hover .icon {
+  transform: translateX(4px);
+}
+
+/* ---------- Blocs ---------- */
+.home-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.home-block__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.home-block__lead {
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+}
+
+.home-block__more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target-min);
+  color: var(--color-brand-text);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+}
+
+.home-block__more .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.home-block__empty {
+  color: var(--color-text-muted);
+}
+
+.student-home__tile-skeleton {
+  height: 22rem;
+}
+
+/* ---------- Semaine sur le campus (temple) ---------- */
+.week {
+  display: grid;
+  gap: var(--space-8);
+  padding: var(--space-6);
+  border-radius: var(--radius-card);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.week__temple {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-6);
+}
+
+.week__roof {
+  display: block;
+  width: 100%;
+  height: 3rem;
+  fill: var(--color-primary);
+}
+
+.week__pillars {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.week__pillar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  height: 11rem;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.week__bar {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  border-radius: var(--radius-button) var(--radius-button) 4px 4px;
+  background-color: var(--color-border);
+  transition:
+    background-color 0.25s ease,
+    height 0.4s ease;
+}
+
+.week__count {
+  margin-top: var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+.week__pillar:hover .week__bar {
+  background-color: #dcc9b4;
+}
+
+.week__pillar.is-active .week__bar {
+  background-color: var(--color-primary);
+  color: var(--color-on-action);
+}
+
+.week__day {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  text-align: center;
+  text-transform: capitalize;
+}
+
+.week__pillar:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-action);
+  outline-offset: var(--focus-ring-offset);
+  border-radius: var(--radius-button);
+}
+
+.week__base {
+  height: 0.75rem;
+  margin-top: var(--space-2);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-primary);
+}
+
+.week__detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.week__date {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.04em;
+}
+
+.week__events {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.week-event {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3);
+  border-radius: var(--radius-input);
+  background-color: var(--color-bg);
+  color: inherit;
+  text-decoration: none;
+  transition: transform 0.15s ease;
+}
+
+.week-event:hover {
+  transform: translateX(3px);
+}
+
+.week-event__img {
+  flex-shrink: 0;
+  width: 5rem;
+  height: 4rem;
+  overflow: hidden;
+  border-radius: var(--radius-button);
+}
+
+.week-event__text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.week-event__text strong {
+  font-family: var(--font-family-heading);
+  line-height: 1.25;
+}
+
+.week-event__text small {
+  color: var(--color-text-muted);
+}
+
+.week__all {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-target-min);
+  padding: var(--space-2) var(--space-4);
+  border: 2px solid var(--color-action);
+  border-radius: var(--radius-button);
+  color: var(--color-brand-text);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+}
+
+/* ---------- Inscriptions et Campus AI ---------- */
+.student-home__duo {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.upcoming,
+.campus-ai {
+  padding: var(--space-6);
+  border-radius: var(--radius-card);
+}
+
+.upcoming {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.upcoming__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.upcoming__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  padding-block: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.upcoming__text {
+  flex: 1;
+  min-width: 10rem;
+}
+
+.upcoming__title {
+  color: inherit;
+  font-family: var(--font-family-heading);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+}
+
+.upcoming__title:hover {
+  text-decoration: underline;
+}
+
+.upcoming__text p {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* Pastille de date « 12 NOV. » (partagée avec Mes inscriptions) */
+.date-badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 4rem;
+  height: 4.25rem;
+  border-radius: var(--radius-input);
+  background-color: var(--color-accent);
+  line-height: 1.1;
+}
+
+.date-badge strong {
+  font-family: var(--font-family-heading);
+  font-size: 1.5rem;
+  font-weight: var(--font-weight-bold);
+}
+
+.date-badge span {
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-semibold);
+}
+
+.campus-ai {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  overflow: hidden;
+  background-color: var(--color-dark);
+  color: var(--color-surface);
+}
+
+.campus-ai__circle {
+  position: absolute;
+  right: -3rem;
+  bottom: -4rem;
+  width: 12rem;
+  height: 12rem;
+  border-radius: 50%;
+  background-color: #2b211b;
+}
+
+.campus-ai__title {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+}
+
+.campus-ai__title .icon {
+  color: var(--color-accent);
+}
+
+.campus-ai__text {
+  position: relative;
+}
+
+.campus-ai__soon {
+  position: relative;
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-6);
+  border-radius: var(--radius-button);
+  background-color: var(--color-accent);
+  color: var(--color-dark);
+  font-weight: var(--font-weight-semibold);
+}
+
+.campus-ai__soon .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.welcome__link:focus-visible,
+.welcome__cta:focus-visible,
+.home-block__more:focus-visible,
+.week-event:focus-visible,
+.week__all:focus-visible,
+.upcoming__title:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-action);
+  outline-offset: var(--focus-ring-offset);
+}
+
+@media (min-width: 768px) {
+  .student-home {
+    padding-inline: var(--space-8);
+  }
+
+  .welcome {
+    padding: var(--space-12);
+  }
+}
+
+@media (min-width: 1000px) {
+  .week {
+    grid-template-columns: 1.3fr 1fr;
+    padding: var(--space-8);
+  }
+
+  .student-home__duo {
+    grid-template-columns: 1.4fr 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .week__bar,
+  .week-event,
+  .welcome__cta .icon {
+    transition: none;
+  }
+}

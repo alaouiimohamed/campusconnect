@@ -9,7 +9,12 @@ from rest_framework_simplejwt.views import (
     TokenRefreshView,
 )
 
-from .serializers import LoginSerializer, RegisterSerializer, UserSerializer
+from .serializers import (
+    LoginSerializer,
+    ProfilSerializer,
+    RegisterSerializer,
+    UserSerializer,
+)
 
 
 class RegisterView(generics.CreateAPIView):
@@ -62,9 +67,19 @@ class LogoutView(TokenBlacklistView):
 
 
 class MeView(APIView):
-    """GET /api/auth/me/ : utilisateur connecté (US02). 401 sans jeton valide."""
+    """GET et PATCH /api/auth/me/ : utilisateur connecté (US02).
+
+    PATCH modifie le nom et le prénom (profil) et renvoie l'utilisateur.
+    401 sans jeton valide.
+    """
 
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        return Response(UserSerializer(request.user).data)
+
+    def patch(self, request):
+        serializer = ProfilSerializer(request.user, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
         return Response(UserSerializer(request.user).data)

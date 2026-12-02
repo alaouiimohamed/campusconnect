@@ -17,6 +17,7 @@ env = environ.Env(
     ALLOWED_HOSTS=(list, ["localhost", "127.0.0.1"]),
     CORS_ALLOWED_ORIGINS=(list, ["http://localhost:5173"]),
     DB_CONN_MAX_AGE=(int, 60),
+    FRONTEND_URL=(str, "http://localhost:5173"),
 )
 environ.Env.read_env(BASE_DIR / ".env")
 
@@ -40,6 +41,7 @@ INSTALLED_APPS = [
     # Projet
     "core",
     "accounts",
+    "communaute",
 ]
 
 # Modèle utilisateur personnalisé (US01) : email comme identifiant, rôle intégré.
@@ -145,3 +147,6 @@ if DEBUG:
 
 # CORS : futur frontend Vite
 CORS_ALLOWED_ORIGINS = env("CORS_ALLOWED_ORIGINS")
+FRONTEND_URL = env("FRONTEND_URL").rstrip("/")
+STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY", default="")
+STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET", default="")

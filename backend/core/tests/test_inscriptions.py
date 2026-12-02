@@ -431,7 +431,10 @@ def test_mes_inscriptions(organisateur, etudiant):
         "lieu": "Salle 3, FPK",
         "statut": "PUBLIE",
         "capacite": 10,
+        "prix": None,
+        "is_paid": False,
         "categories": [{"id": ouvert.categories.get().id, "nom": "Atelier"}],
+        "image_url": "",
         "places_restantes": 7,
     }
     assert data[1]["evenement"]["places_restantes"] == 0

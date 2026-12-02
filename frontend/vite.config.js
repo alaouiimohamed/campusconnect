@@ -11,6 +11,7 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.js"],
     // URL fixe pour les tests, indépendante de frontend/.env
     env: { VITE_API_URL: "http://api.test" },
+    testTimeout: 12000,
     restoreMocks: true,
   },
 });

@@ -1,0 +1,11 @@
+ backend/core/admin.py                              |  10 [32m++[m
+ backend/core/migrations/0004_default_categories.py |  36 [32m++++[m
+ backend/core/models.py                             |  12 [32m++[m
+ backend/core/permissions.py                        |  10 [32m++[m
+ backend/core/serializers.py                        |  48 [32m++++++[m
+ backend/core/tests/test_categories.py              | 192 [32m+++++++++++++++++++++[m
+ backend/core/tests/test_evenements.py              |   2 [32m+[m[31m-[m
+ backend/core/urls.py                               |  13 [32m+[m[31m-[m
+ backend/core/views.py                              |  30 [32m+++[m[31m-[m
+ docs/api.md                                        | 117 [32m+++++++++++++[m
+ 10 files changed, 465 insertions(+), 5 deletions(-)

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
+import { RETURN_PARAM, withReturn } from "../../auth/returnPath";
 import { register } from "../../services/auth";
 import FormField from "../form/FormField";
 import {
@@ -70,6 +71,7 @@ function messageForError(error) {
 export default function RegisterForm({ space = "etudiant" }) {
   const config = SPACES[space];
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const formRef = useRef(null);
   const [values, setValues] = useState(() =>
     Object.fromEntries(config.fields.map((name) => [name, ""])),
@@ -117,7 +119,12 @@ export default function RegisterForm({ space = "etudiant" }) {
         role: config.role,
         ...("organisation" in values && { organisation: values.organisation.trim() }),
       });
-      navigate("/connexion", { replace: true, state: { accountCreated: true } });
+      // Le retour (?retour=, par exemple l'événement choisi) suit jusqu'à la
+      // connexion, puis au quiz de première connexion.
+      navigate(withReturn("/connexion", searchParams.get(RETURN_PARAM)), {
+        replace: true,
+        state: { accountCreated: true },
+      });
     } catch (error) {
       setStatus("idle");
       if (error?.status === 400) {

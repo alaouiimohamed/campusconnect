@@ -4,7 +4,7 @@ from django.db import IntegrityError, transaction
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from core.models import Organisateur
+from core.models import Organisateur, Preferences
 
 from .models import User, normaliser_email
 
@@ -149,12 +149,39 @@ class RegisterSerializer(serializers.ModelSerializer):
 
 
 class UserSerializer(serializers.ModelSerializer):
-    """Informations publiques de l'utilisateur connecté (US02)."""
+    """Informations publiques de l'utilisateur connecté (US02).
+
+    `quiz_a_faire` : vrai pour un étudiant qui n'a ni complété ni passé le
+    quiz de première connexion (le frontend l'y conduit après la
+    connexion) ; toujours faux pour les autres rôles.
+    """
+
+    quiz_a_faire = serializers.SerializerMethodField()
 
     class Meta:
         model = User
-        fields = ["id", "first_name", "last_name", "email", "role"]
+        fields = ["id", "first_name", "last_name", "email", "role", "quiz_a_faire"]
         read_only_fields = fields
+
+    def get_quiz_a_faire(self, user):
+        if user.role != User.Role.ETUDIANT:
+            return False
+        preferences = Preferences.objects.filter(user=user).first()
+        return (
+            preferences is None
+            or preferences.statut_quiz == Preferences.StatutQuiz.A_FAIRE
+        )
+
+
+class ProfilSerializer(serializers.ModelSerializer):
+    """PATCH /api/auth/me/ : nom et prénom ; l'e-mail et le rôle ne changent pas."""
+
+    first_name = _champ_texte(max_length=150)
+    last_name = _champ_texte(max_length=150)
+
+    class Meta:
+        model = User
+        fields = ["first_name", "last_name"]
 
 
 class LoginSerializer(TokenObtainPairSerializer):

@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import App from "../../App";
 import { setTokens } from "../../services/session";
 import { session } from "../../test/eventForm";
@@ -13,6 +13,12 @@ import {
   callsTo,
   mockApi,
 } from "../../test/mockApi";
+
+const { redirectCheckout } = vi.hoisted(() => ({ redirectCheckout: vi.fn() }));
+vi.mock("../../services/paiements", async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, redirigerVersCheckout: redirectCheckout };
+});
 
 const DETAIL = "GET /api/evenements/7/";
 const MES = "GET /api/inscriptions/mes/";
@@ -78,32 +84,40 @@ function places() {
 }
 
 /**
- * Contenu principal de la page (<main>), sans la barre de navigation :
- * pour vérifier qu'aucun autre bouton que ceux de l'inscription n'y figure
- * (la barre affiche « Déconnexion » pour un utilisateur connecté).
+ * Carte d'inscription de la page (« Inscription » ou « Votre inscription »),
+ * pour vérifier ses seuls boutons (la page a aussi le favori et le partage).
  */
 function principal() {
-  return within(screen.getByRole("main"));
+  return within(screen.getByRole("region", { name: /^(votre )?inscription$/i }));
 }
 
 describe("InscriptionButton – visiteur et autres rôles", () => {
-  it("visiteur : « Se connecter pour s'inscrire » puis retour à l'événement", async () => {
-    const { user, router } = setup({
+  it("visiteur : « S'inscrire à l'événement » → connexion, puis inscription reprise", async () => {
+    const { user, router, fetchSpy } = setup({
       user: null,
       routes: {
         "POST /api/auth/login/": {
           status: 200,
           body: { access: "access-1", refresh: "refresh-1", user: ETUDIANT },
         },
+        [INSCRIPTION]: {
+          status: 201,
+          body: { ...inscription("CONFIRMEE"), places_restantes: 17 },
+        },
       },
     });
 
-    const link = await screen.findByRole("link", {
-      name: "Se connecter pour s'inscrire",
-    });
-    expect(link).toHaveAttribute("href", "/connexion?retour=%2Fevenements%2F7");
+    const link = await screen.findByRole("link", { name: "S'inscrire à l'événement" });
+    expect(link).toHaveAttribute(
+      "href",
+      "/connexion?retour=%2Fevenements%2F7%3Finscrire%3D1",
+    );
+    expect(screen.getByRole("link", { name: "créez un compte" })).toHaveAttribute(
+      "href",
+      "/inscription?retour=%2Fevenements%2F7%3Finscrire%3D1",
+    );
     expect(
-      screen.queryByRole("button", { name: "S'inscrire" }),
+      screen.queryByRole("button", { name: "S'inscrire à l'événement" }),
     ).not.toBeInTheDocument();
 
     await user.click(link);
@@ -111,10 +125,24 @@ describe("InscriptionButton – visiteur et autres rôles", () => {
     await user.type(screen.getByLabelText("Mot de passe"), "MotDePasse123!");
     await user.click(screen.getByRole("button", { name: "Se connecter" }));
 
+    // De retour sur l'événement, l'inscription se fait sans nouveau clic.
     expect(
-      await screen.findByRole("button", { name: "S'inscrire" }),
+      await screen.findByText("Votre inscription est confirmée."),
     ).toBeInTheDocument();
+    expect(callsTo(fetchSpy, INSCRIPTION)).toHaveLength(1);
+    expect(places()).toHaveTextContent("17 places restantes");
+    await waitFor(() => expect(router.state.location.search).toBe(""));
     expect(router.state.location.pathname).toBe("/evenements/7");
+  });
+
+  it("?inscrire=1 sans effet si l'étudiant est déjà inscrit", async () => {
+    const { fetchSpy } = setup({
+      url: "/evenements/7?inscrire=1",
+      mes: { status: 200, body: [inscription("CONFIRMEE")] },
+    });
+
+    expect(await screen.findByText("Vous êtes inscrit(e)")).toBeInTheDocument();
+    expect(callsTo(fetchSpy, INSCRIPTION)).toHaveLength(0);
   });
 
   it.each([
@@ -137,13 +165,15 @@ describe("InscriptionButton – visiteur et autres rôles", () => {
 });
 
 describe("InscriptionButton – étudiant, avant l'inscription", () => {
-  it("places disponibles : « S'inscrire »", async () => {
+  it("places disponibles : « S'inscrire à l'événement »", async () => {
     const { fetchSpy } = setup();
 
     expect(screen.getByRole("status")).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: "S'inscrire" })).toBeEnabled();
+    expect(
+      await screen.findByRole("button", { name: "S'inscrire à l'événement" }),
+    ).toBeEnabled();
     expect(places()).toHaveTextContent("18 places restantes");
-    expect(screen.getByText("Salle 3, FPK")).toBeInTheDocument();
+    expect(screen.getAllByText("Salle 3, FPK").length).toBeGreaterThan(0);
     expect(callsTo(fetchSpy, MES)[0].headers.Authorization).toBe("Bearer access-1");
   });
 
@@ -156,15 +186,67 @@ describe("InscriptionButton – étudiant, avant l'inscription", () => {
     expect(places()).toHaveTextContent("Complet");
   });
 
-  it("déjà inscrit : « Inscrit », seul le bouton d'annulation", async () => {
+  it("un événement payant ouvre Stripe Checkout au tarif affiché", async () => {
+    redirectCheckout.mockClear();
+    const { user, fetchSpy } = setup({
+      detail: evenement({ is_paid: true, prix: "25.00" }),
+      routes: {
+        "POST /api/evenements/7/paiement/checkout/": {
+          status: 201,
+          body: {
+            payment_id: 12,
+            checkout_url: "https://checkout.stripe.test/session",
+          },
+        },
+      },
+    });
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Réserver et payer · 25 MAD",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(
+        callsTo(fetchSpy, "POST /api/evenements/7/paiement/checkout/"),
+      ).toHaveLength(1),
+    );
+    expect(redirectCheckout).toHaveBeenCalledWith(
+      "https://checkout.stripe.test/session",
+    );
+    expect(callsTo(fetchSpy, INSCRIPTION)).toHaveLength(0);
+  });
+
+  it("un événement payant complet ne propose pas de liste d'attente", async () => {
+    setup({
+      detail: evenement({
+        is_paid: true,
+        prix: "25.00",
+        statut: "PUBLIE",
+        places_restantes: 0,
+      }),
+    });
+
+    expect(
+      await screen.findByText(
+        "Il n'y a plus de places disponibles pour cet événement payant.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Rejoindre la liste d'attente" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("déjà inscrit : « Vous êtes inscrit(e) », calendrier et annulation", async () => {
     setup({ mes: { status: 200, body: [inscription("CONFIRMEE")] } });
 
-    expect(await screen.findByText("Inscrit")).toBeInTheDocument();
+    expect(await screen.findByText("Vous êtes inscrit(e)")).toBeInTheDocument();
     expect(
       principal()
         .getAllByRole("button")
         .map((b) => b.textContent),
-    ).toEqual(["Annuler mon inscription"]);
+    ).toEqual(["Ajouter au calendrier", "Annuler mon inscription"]);
   });
 
   it("en liste d'attente : position affichée, seul « Quitter la liste d'attente »", async () => {
@@ -192,9 +274,9 @@ describe("InscriptionButton – étudiant, avant l'inscription", () => {
     });
 
     expect(
-      await screen.findByRole("button", { name: "S'inscrire" }),
+      await screen.findByRole("button", { name: "S'inscrire à l'événement" }),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Inscrit")).not.toBeInTheDocument();
+    expect(screen.queryByText("Vous êtes inscrit(e)")).not.toBeInTheDocument();
   });
 
   it.each([
@@ -223,13 +305,13 @@ describe("InscriptionButton – étudiant, avant l'inscription", () => {
     await user.click(within(alert).getByRole("button", { name: "Réessayer" }));
 
     expect(
-      await screen.findByRole("button", { name: "S'inscrire" }),
+      await screen.findByRole("button", { name: "S'inscrire à l'événement" }),
     ).toBeInTheDocument();
   });
 });
 
 describe("InscriptionButton – réponse 201", () => {
-  it("inscription confirmée : message, « Inscrit » et places mises à jour", async () => {
+  it("inscription confirmée : message, « Vous êtes inscrit(e) » et places mises à jour", async () => {
     const { user, fetchSpy } = setup({
       routes: {
         [INSCRIPTION]: {
@@ -239,13 +321,15 @@ describe("InscriptionButton – réponse 201", () => {
       },
     });
 
-    await user.click(await screen.findByRole("button", { name: "S'inscrire" }));
+    await user.click(
+      await screen.findByRole("button", { name: "S'inscrire à l'événement" }),
+    );
 
     const message = await screen.findByText("Votre inscription est confirmée.");
     expect(message.closest("[role=status]")).toHaveFocus();
-    expect(screen.getByText("Inscrit")).toBeInTheDocument();
+    expect(screen.getByText("Vous êtes inscrit(e)")).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "S'inscrire" }),
+      screen.queryByRole("button", { name: "S'inscrire à l'événement" }),
     ).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Annuler mon inscription" }),
@@ -268,7 +352,9 @@ describe("InscriptionButton – réponse 201", () => {
       },
     });
 
-    await user.click(await screen.findByRole("button", { name: "S'inscrire" }));
+    await user.click(
+      await screen.findByRole("button", { name: "S'inscrire à l'événement" }),
+    );
 
     await screen.findByText("Votre inscription est confirmée.");
     expect(places()).toHaveTextContent("Complet");
@@ -305,7 +391,9 @@ describe("InscriptionButton – réponse 201", () => {
   it("désactive le bouton pendant l'envoi", async () => {
     let reply;
     const { user } = setup();
-    const button = await screen.findByRole("button", { name: "S'inscrire" });
+    const button = await screen.findByRole("button", {
+      name: "S'inscrire à l'événement",
+    });
     // Réponse retenue tant que le test ne la libère pas.
     const fetchSpy = globalThis.fetch;
     const original = fetchSpy.getMockImplementation();
@@ -355,12 +443,14 @@ describe("InscriptionButton – erreurs", () => {
       },
     });
 
-    await user.click(await screen.findByRole("button", { name: "S'inscrire" }));
+    await user.click(
+      await screen.findByRole("button", { name: "S'inscrire à l'événement" }),
+    );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Erreur : Vous êtes déjà inscrit à cet événement.",
     );
-    expect(await screen.findByText("Inscrit")).toBeInTheDocument();
+    expect(await screen.findByText("Vous êtes inscrit(e)")).toBeInTheDocument();
     expect(callsTo(fetchSpy, MES)).toHaveLength(2);
   });
 
@@ -376,7 +466,9 @@ describe("InscriptionButton – erreurs", () => {
       },
     });
 
-    await user.click(await screen.findByRole("button", { name: "S'inscrire" }));
+    await user.click(
+      await screen.findByRole("button", { name: "S'inscrire à l'événement" }),
+    );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Erreur : Les inscriptions sont fermées : l'événement a déjà commencé.",
@@ -394,14 +486,16 @@ describe("InscriptionButton – erreurs", () => {
       },
     });
 
-    await user.click(await screen.findByRole("button", { name: "S'inscrire" }));
+    await user.click(
+      await screen.findByRole("button", { name: "S'inscrire à l'événement" }),
+    );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Erreur : Votre session a expiré. Connectez-vous pour vous inscrire.",
     );
     expect(
-      screen.getByRole("link", { name: "Se connecter pour s'inscrire" }),
-    ).toHaveAttribute("href", "/connexion?retour=%2Fevenements%2F7");
+      screen.getByRole("link", { name: "S'inscrire à l'événement" }),
+    ).toHaveAttribute("href", "/connexion?retour=%2Fevenements%2F7%3Finscrire%3D1");
   });
 
   it("403 : message de l'API", async () => {
@@ -414,7 +508,9 @@ describe("InscriptionButton – erreurs", () => {
       },
     });
 
-    await user.click(await screen.findByRole("button", { name: "S'inscrire" }));
+    await user.click(
+      await screen.findByRole("button", { name: "S'inscrire à l'événement" }),
+    );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Erreur : Seuls les étudiants peuvent s'inscrire à un événement.",
@@ -428,7 +524,9 @@ describe("InscriptionButton – erreurs", () => {
       },
     });
 
-    await user.click(await screen.findByRole("button", { name: "S'inscrire" }));
+    await user.click(
+      await screen.findByRole("button", { name: "S'inscrire à l'événement" }),
+    );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Erreur : Événement introuvable.",
@@ -438,19 +536,25 @@ describe("InscriptionButton – erreurs", () => {
   it("erreur réseau : message, le bouton reste disponible", async () => {
     const { user } = setup({ routes: { [INSCRIPTION]: "network" } });
 
-    await user.click(await screen.findByRole("button", { name: "S'inscrire" }));
+    await user.click(
+      await screen.findByRole("button", { name: "S'inscrire à l'événement" }),
+    );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Erreur : Impossible de joindre le serveur. Vérifiez votre connexion internet puis réessayez.",
     );
-    expect(screen.getByRole("button", { name: "S'inscrire" })).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "S'inscrire à l'événement" }),
+    ).toBeEnabled();
     expect(places()).toHaveTextContent("18 places restantes");
   });
 
   it("erreur serveur : message générique", async () => {
     const { user } = setup({ routes: { [INSCRIPTION]: { status: 500, body: {} } } });
 
-    await user.click(await screen.findByRole("button", { name: "S'inscrire" }));
+    await user.click(
+      await screen.findByRole("button", { name: "S'inscrire à l'événement" }),
+    );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Erreur : Une erreur inattendue est survenue. Réessayez plus tard.",
@@ -493,7 +597,7 @@ describe("Connexion – retour à la page demandée", () => {
     const { router } = setup({ url: "/connexion?retour=%2Fevenements%2F7" });
 
     expect(
-      await screen.findByRole("button", { name: "S'inscrire" }),
+      await screen.findByRole("button", { name: "S'inscrire à l'événement" }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/evenements/7");
   });
@@ -554,8 +658,10 @@ describe("InscriptionButton – annulation (US10)", () => {
     const message = await screen.findByText("Votre inscription a été annulée.");
     expect(message.closest("[role=status]")).toHaveFocus();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.queryByText("Inscrit")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "S'inscrire" })).toBeEnabled();
+    expect(screen.queryByText("Vous êtes inscrit(e)")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "S'inscrire à l'événement" }),
+    ).toBeEnabled();
     expect(places()).toHaveTextContent("19 places restantes");
 
     const [call] = callsTo(fetchSpy, ANNULATION);
@@ -572,7 +678,7 @@ describe("InscriptionButton – annulation (US10)", () => {
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(bouton).toHaveFocus();
-    expect(screen.getByText("Inscrit")).toBeInTheDocument();
+    expect(screen.getByText("Vous êtes inscrit(e)")).toBeInTheDocument();
     expect(callsTo(fetchSpy, ANNULATION)).toHaveLength(0);
   });
 
@@ -628,7 +734,7 @@ describe("InscriptionButton – annulation (US10)", () => {
     await user.click(confirmer(dialog));
 
     expect(
-      await screen.findByRole("button", { name: "S'inscrire" }),
+      await screen.findByRole("button", { name: "S'inscrire à l'événement" }),
     ).toBeInTheDocument();
     expect(places()).toHaveTextContent("1 place restante");
   });
@@ -645,12 +751,14 @@ describe("InscriptionButton – annulation (US10)", () => {
     });
     await user.click(confirmer(dialog));
 
-    await user.click(await screen.findByRole("button", { name: "S'inscrire" }));
+    await user.click(
+      await screen.findByRole("button", { name: "S'inscrire à l'événement" }),
+    );
 
     expect(
       await screen.findByText("Votre inscription est confirmée."),
     ).toBeInTheDocument();
-    expect(screen.getByText("Inscrit")).toBeInTheDocument();
+    expect(screen.getByText("Vous êtes inscrit(e)")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Annuler mon inscription" }),
     ).toBeInTheDocument();
@@ -718,7 +826,7 @@ describe("InscriptionButton – annulation (US10)", () => {
     });
 
     expect(await screen.findByText(message)).toBeInTheDocument();
-    expect(screen.getByText("Inscrit")).toBeInTheDocument();
+    expect(screen.getByText("Vous êtes inscrit(e)")).toBeInTheDocument();
     expect(principal().queryByRole("button")).not.toBeInTheDocument();
   });
 
@@ -767,7 +875,7 @@ describe("InscriptionButton – annulation (US10)", () => {
       "Erreur : Vous n'êtes pas inscrit à cet événement.",
     );
     expect(
-      await screen.findByRole("button", { name: "S'inscrire" }),
+      await screen.findByRole("button", { name: "S'inscrire à l'événement" }),
     ).toBeInTheDocument();
   });
 
@@ -788,7 +896,7 @@ describe("InscriptionButton – annulation (US10)", () => {
       "Erreur : Votre session a expiré. Connectez-vous pour vous inscrire.",
     );
     expect(
-      screen.getByRole("link", { name: "Se connecter pour s'inscrire" }),
+      screen.getByRole("link", { name: "S'inscrire à l'événement" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
@@ -822,7 +930,7 @@ describe("InscriptionButton – annulation (US10)", () => {
       "Erreur : Impossible de joindre le serveur. Vérifiez votre connexion internet puis réessayez.",
     );
     expect(alert).toHaveFocus();
-    expect(screen.getByText("Inscrit")).toBeInTheDocument();
+    expect(screen.getByText("Vous êtes inscrit(e)")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Annuler mon inscription" }),
     ).toBeInTheDocument();

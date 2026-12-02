@@ -25,6 +25,12 @@
   border-radius: var(--radius-input);
 }
 
+.event-card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 /* Étiquettes sable : texte noir uniquement (section 3) */
 .event-card__place,
 .event-card__tag {
@@ -34,6 +40,11 @@
   color: var(--color-text);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
+}
+
+.event-card__tag--paid {
+  border: 1px solid var(--color-action);
+  background-color: var(--color-surface);
 }
 
 .event-card__place {

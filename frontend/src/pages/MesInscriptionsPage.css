@@ -1,0 +1,297 @@
+/* « Mes inscriptions ». Uniquement des variables de tokens.css. */
+.mes-inscriptions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  width: 100%;
+  max-width: var(--page-max-width);
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-4) var(--space-16);
+}
+
+.mes-inscriptions__title {
+  font-size: var(--font-size-title);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.1;
+}
+
+.mes-inscriptions__info,
+.mes-inscriptions__message {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-input);
+  background-color: var(--color-surface);
+  color: var(--color-text-muted);
+}
+
+.mes-inscriptions__info .icon,
+.mes-inscriptions__message .icon {
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 2px;
+  color: var(--color-primary);
+}
+
+.mes-inscriptions__message {
+  flex-wrap: wrap;
+  align-items: center;
+  border: 2px solid var(--color-success);
+  color: var(--color-text);
+  font-weight: var(--font-weight-medium);
+}
+
+.mes-inscriptions__message--error {
+  border-color: var(--color-danger);
+}
+
+.mes-inscriptions__message:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-action);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.mes-inscriptions__muted {
+  color: var(--color-text-muted);
+}
+
+.mes-inscriptions__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-8) var(--space-6);
+  border-radius: var(--radius-card);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+/* ---------- Onglets ---------- */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.tabs__tab {
+  min-height: var(--touch-target-min);
+  padding: var(--space-2) var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-card);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.tabs__tab[aria-selected="true"] {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary);
+  color: var(--color-on-action);
+}
+
+.tabs__tab:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-action);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* ---------- Lignes d'inscription ---------- */
+.inscription-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inscription-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-6);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  animation: row-in 0.3s ease both;
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.inscription-row__img {
+  flex-shrink: 0;
+  width: 7.5rem;
+  height: 5rem;
+  overflow: hidden;
+  border-radius: var(--radius-input);
+}
+
+.inscription-row__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 14rem;
+}
+
+.inscription-row__title {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.25;
+}
+
+.inscription-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.inscription-row__meta .icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-primary);
+}
+
+.inscription-row__meta .icon:not(:first-child) {
+  margin-left: var(--space-2);
+}
+
+.inscription-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.row-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-target-min);
+  padding: var(--space-2) var(--space-6);
+  border: 2px solid transparent;
+  border-radius: var(--radius-button);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  box-shadow: var(--shadow-card);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.row-button--primary {
+  background-color: var(--color-action);
+  color: var(--color-on-action);
+}
+
+.row-button .icon {
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-right: var(--space-2);
+}
+
+.row-button--danger {
+  border-color: var(--color-danger);
+  background-color: var(--color-surface);
+  color: var(--color-danger);
+  box-shadow: none;
+}
+
+.row-button--dark {
+  background-color: var(--color-dark);
+  color: var(--color-surface);
+}
+
+.row-button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-action);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* ---------- Favoris ---------- */
+.mes-favoris {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  margin-top: var(--space-8);
+}
+
+.mes-favoris__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mes-favoris__more {
+  min-height: var(--touch-target-min);
+  border: none;
+  background: none;
+  color: var(--color-brand-text);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.mes-favoris__grid > li {
+  min-height: 20rem;
+}
+
+.favorite-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  height: 100%;
+  min-height: 20rem;
+  padding: var(--space-8);
+  border: 2px dashed #d5bfa5;
+  border-radius: var(--radius-card);
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-medium);
+  text-align: center;
+  text-decoration: none;
+}
+
+.favorite-empty .icon {
+  width: 2rem;
+  height: 2rem;
+  color: var(--color-primary);
+}
+
+.favorite-empty:hover {
+  border-color: var(--color-primary);
+}
+
+.mes-favoris__more:focus-visible,
+.favorite-empty:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-action);
+  outline-offset: var(--focus-ring-offset);
+}
+
+@media (min-width: 768px) {
+  .mes-inscriptions {
+    padding-inline: var(--space-8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inscription-row {
+    animation: none;
+  }
+}

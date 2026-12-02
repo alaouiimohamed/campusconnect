@@ -1,10 +1,28 @@
-/* Bouton d'inscription (US09). Uniquement des variables de tokens.css ;
-   règles d'accessibilité : docs/design-tokens.md, section 3. */
+/* Carte d'inscription de la page d'un événement (US05, US09, US10).
+   Uniquement des variables de tokens.css ; règles d'accessibilité :
+   docs/design-tokens.md, section 3. */
 .inscription {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: var(--space-3);
+  padding: var(--space-6);
+  border-radius: var(--radius-card);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.inscription__title {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.2;
+}
+
+.inscription__places {
+  color: var(--color-text-muted);
+}
+
+.inscription__gauge {
+  margin-bottom: var(--space-2);
 }
 
 /* Bouton teal : texte blanc de 16 px minimum, semi-gras (section 3) */
@@ -12,89 +30,184 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: var(--touch-target-min);
-  padding: var(--space-2) var(--space-6);
-  border: none;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-height);
+  padding: var(--space-3) var(--space-6);
+  border: 2px solid var(--color-action);
   border-radius: var(--radius-button);
   background-color: var(--color-action);
   color: var(--color-on-action);
   font: inherit;
   font-size: var(--font-size-base);
   font-weight: var(--font-weight-semibold);
+  text-align: center;
   text-decoration: none;
   cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    filter 0.15s ease;
 }
 
-/* Annulation : blanc, bordure et texte noir (action secondaire) */
-.inscription__button--secondary {
-  border: 1px solid var(--color-border);
+.inscription__button:hover {
+  filter: brightness(1.08);
+}
+
+.inscription__button:active {
+  transform: scale(0.98);
+}
+
+.inscription__button .icon {
+  flex-shrink: 0;
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+/* Liste d'attente : bouton noir (maquette) */
+.inscription__button--dark {
+  border-color: var(--color-dark);
+  background-color: var(--color-dark);
+}
+
+.inscription__button--outline {
   background-color: var(--color-surface);
-  color: var(--color-text);
+  color: var(--color-brand-text);
+}
+
+/* Annulation : texte et bordure rouges sur blanc */
+.inscription__button--danger {
+  border-color: var(--color-danger);
+  background-color: var(--color-surface);
+  color: var(--color-danger);
+}
+
+.inscription__button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-action);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .inscription__button:disabled {
   cursor: progress;
 }
 
-.inscription__button:focus-visible,
-.inscription__success:focus-visible,
-.inscription__alert:focus-visible {
+/* Inscrit : bandeau teal clair, coche teal */
+.inscription__state {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-input);
+  background-color: #e7f1f0;
+}
+
+.inscription__state > .icon {
+  flex-shrink: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: 2px;
+  color: var(--color-primary);
+  stroke-width: 3;
+}
+
+.inscription__state--waitlist {
+  background-color: var(--color-bg);
+}
+
+.inscription__state--waitlist > .icon {
+  stroke-width: 2;
+}
+
+.inscription__state-title {
+  color: var(--color-brand-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.inscription__state--waitlist .inscription__state-title {
+  color: var(--color-text);
+}
+
+.inscription__state-detail {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* Encadré d'information crème (visiteur, liste d'attente) */
+.inscription__info {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-input);
+  background-color: var(--color-bg);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.inscription__info .icon {
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: 2px;
+  color: var(--color-primary);
+}
+
+.inscription__link {
+  color: var(--color-brand-text);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+}
+
+.inscription__link:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-action);
   outline-offset: var(--focus-ring-offset);
 }
 
-/* État de l'inscription : étiquette sable, texte noir uniquement (section 3) */
-.inscription__state {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--touch-target-min);
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-pill);
-  background-color: var(--color-accent);
-  color: var(--color-text);
-  font-weight: var(--font-weight-semibold);
-}
-
-.inscription__state .icon,
-.inscription__success .icon {
-  flex-shrink: 0;
-  width: var(--icon-size);
-  height: var(--icon-size);
+.inscription__note {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
 }
 
 .inscription__muted {
   color: var(--color-text-muted);
 }
 
-/* Confirmation : texte noir sur blanc, bordure d'action et icône (le succès
-   ne repose pas sur la seule couleur) */
+/* Messages : texte noir, icône teal ou bordure rouge (pas la seule couleur) */
 .inscription__success {
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border: var(--border-width-error) solid var(--color-action);
-  border-radius: var(--radius-input);
-  background-color: var(--color-surface);
   color: var(--color-text);
   font-weight: var(--font-weight-medium);
 }
 
 .inscription__success .icon {
-  color: var(--color-brand-text);
+  flex-shrink: 0;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  color: var(--color-success);
+  stroke-width: 3;
 }
 
-/* Erreur : bordure épaisse + « Erreur : … » (jamais la couleur seule) */
 .inscription__alert {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  border: var(--border-width-error) solid var(--color-danger);
+  border: 2px solid var(--color-danger);
   border-radius: var(--radius-input);
   background-color: var(--color-surface);
-  color: var(--color-danger);
-  font-weight: var(--font-weight-medium);
+  color: var(--color-text);
+}
+
+.inscription__success:focus-visible,
+.inscription__alert:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-action);
+  outline-offset: var(--focus-ring-offset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inscription__button {
+    transition: none;
+  }
 }
