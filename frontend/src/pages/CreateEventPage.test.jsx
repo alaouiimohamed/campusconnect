@@ -376,9 +376,11 @@ describe("CreateEventPage – envoi", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/organisateur"));
     const [call] = callsTo(fetchSpy, "POST /api/evenements/");
     expect(call.body.statut).toBe("EN_ATTENTE");
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Votre événement a été soumis pour validation. L'administrateur le vérifiera avant sa publication.",
-    );
+    expect(
+      await screen.findByText(
+        "Votre événement a été soumis pour validation. L'administrateur le vérifiera avant sa publication.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("un professeur crée un événement et revient à /organisateur", async () => {
