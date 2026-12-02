@@ -5,6 +5,9 @@ on:
     branches: [develop, main]
   push:
     branches: [develop, main]
+  # Réutilisé par le déploiement de staging (deploy-staging.yml) : les tests
+  # passent avant toute mise en ligne.
+  workflow_call:
 
 concurrency:
   group: ci-${{ github.ref }}

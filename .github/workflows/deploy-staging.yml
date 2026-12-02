@@ -1,0 +1,158 @@
+# Déploiement automatique de la branche staging.
+#
+# À chaque push sur staging :
+#   1. tests (ci.yml complet : backend et frontend) ;
+#   2. migrations de la base Neon (si NEON_DATABASE_URL est défini) ;
+#   3. API Django → projet Vercel existant (synapse-fpk-api.vercel.app) ;
+#   4. site React → projet Cloudflare Pages existant (synapse-fpk.pages.dev).
+#
+# Secrets à créer dans Settings → Secrets and variables → Actions
+# (voir docs/deploiement.md, « Déploiement automatique ») :
+#   VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID,
+#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID,
+#   NEON_DATABASE_URL (facultatif : migrations automatiques).
+# Tant qu'ils manquent, les étapes de déploiement sont ignorées (avec un
+# avertissement) au lieu d'échouer.
+
+name: Déploiement staging
+
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+
+# Un seul déploiement à la fois ; un nouveau push attend la fin du précédent.
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests
+    uses: ./.github/workflows/ci.yml
+
+  secrets:
+    name: Vérifier la configuration
+    runs-on: ubuntu-latest
+    outputs:
+      api: ${{ steps.check.outputs.api }}
+      site: ${{ steps.check.outputs.site }}
+      migrations: ${{ steps.check.outputs.migrations }}
+    steps:
+      - id: check
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          set_flag() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
+          if [ -n "$VERCEL_TOKEN" ] && [ -n "$VERCEL_ORG_ID" ] && [ -n "$VERCEL_PROJECT_ID" ]; then
+            set_flag api true
+          else
+            set_flag api false
+            echo "::warning::API non déployée : secrets VERCEL_TOKEN, VERCEL_ORG_ID ou VERCEL_PROJECT_ID manquants."
+          fi
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            set_flag site true
+          else
+            set_flag site false
+            echo "::warning::Site non déployé : secrets CLOUDFLARE_API_TOKEN ou CLOUDFLARE_ACCOUNT_ID manquants."
+          fi
+          if [ -n "$NEON_DATABASE_URL" ]; then
+            set_flag migrations true
+          else
+            set_flag migrations false
+            echo "::notice::Migrations non lancées : secret NEON_DATABASE_URL absent (à faire à la main si un modèle change)."
+          fi
+
+  api:
+    name: API → Vercel
+    needs: [tests, secrets]
+    if: needs.secrets.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Python 3.12
+        if: needs.secrets.outputs.migrations == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Migrations de la base Neon
+        if: needs.secrets.outputs.migrations == 'true'
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          # Clé utilisée seulement pour charger les réglages le temps des
+          # migrations ; la vraie clé reste dans Vercel.
+          SECRET_KEY: migrations-only-not-used-at-runtime
+          DEBUG: "False"
+          DB_CONN_MAX_AGE: "0"
+        run: |
+          pip install -r requirements.txt
+          python manage.py migrate --noinput
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+
+      - name: Déployer l'API (production)
+        working-directory: backend
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        # Envoie backend/ (moins .vercelignore) ; Vercel construit avec les
+        # variables d'environnement du projet (SECRET_KEY, DATABASE_URL…).
+        run: npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"
+
+  site:
+    name: Site → Cloudflare Pages
+    # Après l'API : le site ne part jamais avant le backend dont il dépend.
+    needs: [tests, secrets, api]
+    if: >-
+      always() && needs.tests.result == 'success' &&
+      needs.secrets.outputs.site == 'true' &&
+      (needs.api.result == 'success' || needs.api.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Construire le site
+        working-directory: frontend
+        env:
+          # Variable de dépôt facultative ; l'API de staging par défaut.
+          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://synapse-fpk-api.vercel.app' }}
+        run: |
+          npm ci
+          npx vite build
+          # Outil de test local : ne doit jamais être publié.
+          rm -f dist/__qa-login.html
+
+      - name: Déployer sur Cloudflare Pages (production)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        # Lancé hors du dossier frontend : sinon wrangler tente de
+        # « configurer » le projet Vite et modifie package.json.
+        run: |
+          cd "$RUNNER_TEMP"
+          npx --yes wrangler@latest pages deploy "$GITHUB_WORKSPACE/frontend/dist" \
+            --project-name synapse-fpk --branch main \
+            --commit-hash "$GITHUB_SHA" --commit-message "staging $GITHUB_SHA"

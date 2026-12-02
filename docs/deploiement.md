@@ -124,3 +124,41 @@ jamais être publié.
 - Paiements Stripe : déclarer le webhook
   `https://<api>/api/paiements/stripe/webhook/` dans le tableau de bord
   Stripe.
+
+## Déploiement automatique (branche `staging`)
+
+Le workflow `.github/workflows/deploy-staging.yml` se lance à chaque push sur
+`staging` (ou à la main : Actions → « Déploiement staging » → *Run
+workflow*). Étapes :
+
+1. tests complets (`ci.yml`) : rien n'est mis en ligne s'ils échouent ;
+2. migrations de la base Neon, si `NEON_DATABASE_URL` est défini ;
+3. API → projet Vercel existant (même adresse) ;
+4. site → projet Cloudflare Pages existant (même adresse), après l'API.
+
+Les adresses ne changent pas : le workflow publie dans les projets déjà
+créés. Il ne se déclenche que sur `staging` ; `develop` et `main` ne
+déploient rien.
+
+### Secrets à ajouter (une seule fois, par le propriétaire du dépôt)
+
+*Settings → Secrets and variables → Actions → New repository secret* :
+
+| Secret | Où le trouver |
+|---|---|
+| `VERCEL_TOKEN` | vercel.com → *Account Settings → Tokens → Create*, portée : le compte qui possède les projets |
+| `VERCEL_ORG_ID` | `orgId` dans `backend/.vercel/project.json` (après `npx vercel link`), ou *Team Settings → General → Team ID* |
+| `VERCEL_PROJECT_ID` | `projectId` du projet **API** dans `backend/.vercel/project.json`, ou *Project Settings → General → Project ID* |
+| `CLOUDFLARE_API_TOKEN` | dash.cloudflare.com → *My Profile → API Tokens → Create Token → Custom token*, permission **Account → Cloudflare Pages → Edit** |
+| `CLOUDFLARE_ACCOUNT_ID` | dash.cloudflare.com → *Workers & Pages*, colonne de droite (*Account ID*) |
+| `NEON_DATABASE_URL` | facultatif : l'URL Neon (même valeur que `DATABASE_URL` dans Vercel), pour lancer les migrations |
+
+Variable facultative (*Variables*, pas *Secrets*) : `VITE_API_URL`, si l'API
+change d'adresse (par défaut `https://synapse-fpk-api.vercel.app`).
+
+Tant qu'un secret manque, l'étape correspondante est **ignorée avec un
+avertissement** (le workflow reste vert) : on peut pousser sur `staging` sans
+risque avant la configuration.
+
+> Les jetons donnent le droit de déployer sur ces projets : les créer avec la
+> permission minimale indiquée, et les révoquer si on les partage par erreur.
