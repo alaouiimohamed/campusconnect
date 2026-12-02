@@ -11,7 +11,7 @@ Base : `http://localhost:8000/api/` en local. Toutes les requêtes et réponses 
 | POST | `/api/auth/refresh/` | Non | Nouveau jeton d'accès (US02) |
 | POST | `/api/auth/logout/` | Non | Déconnexion : jeton de rafraîchissement en liste noire (US02) |
 | GET | `/api/auth/me/` | **Oui** | Utilisateur connecté (US02) |
-| GET | `/api/evenements/` | Non | Catalogue public des événements (US04) |
+| GET | `/api/evenements/` | Non | Catalogue public des événements, filtres et recherche (US04 / US06) |
 | GET | `/api/evenements/mes/` | **Oui** (ORGANISATEUR, PROFESSEUR) | Événements de l'organisateur connecté |
 | POST | `/api/evenements/` | **Oui** (ORGANISATEUR, PROFESSEUR) | Création d'un événement (US07) |
 | GET | `/api/evenements/<id>/` | Non si public (`PUBLIE`, `COMPLET`, `EN_COURS`, `TERMINE`), sinon **Oui** (organisateur de l'événement) | Détail d'un événement (US08) |
@@ -27,7 +27,7 @@ Base : `http://localhost:8000/api/` en local. Toutes les requêtes et réponses 
 | PATCH/PUT | `/api/categories/<id>/` | **Oui** (ADMIN) | Modifier une catégorie (US15) |
 | DELETE | `/api/categories/<id>/` | **Oui** (ADMIN) | Supprimer une catégorie (US15) |
 
-## GET `/api/evenements/` – Catalogue des événements (US04)
+## GET `/api/evenements/` – Catalogue des événements (US04 / US06)
 
 Accessible **sans authentification**. Retourne les événements visibles du catalogue, triés par
 `date_debut` croissante (puis `id`) et paginés.
@@ -50,10 +50,16 @@ Calcul de `places_restantes` (le même que pour `GET /api/evenements/<id>/`) :
 
 ### Paramètres de requête
 
+Tous les filtres sont combinables.
+
 | Paramètre | Type | Défaut | Description |
 |---|---|---|---|
 | `categorie` | entier | - | Filtre par identifiant de catégorie. Une valeur non numérique renvoie une liste vide. |
-| `recherche` (ou `q`) | string | - | Recherche insensible à la casse dans `titre` et `lieu`. |
+| `lieu` | string | - | Filtre insensible à la casse sur le lieu. |
+| `date` | string (`YYYY-MM-DD`) | - | Filtre les événements qui commencent à cette date (`400` si format invalide). |
+| `date_debut` | string (`YYYY-MM-DD`) | - | Filtre les événements commençant à cette date ou après (`400` si format invalide). |
+| `date_fin` | string (`YYYY-MM-DD`) | - | Filtre les événements commençant à cette date ou avant (`400` si format invalide). |
+| `recherche` (ou `q`) | string | - | Recherche insensible à la casse dans `titre`, `description` et `lieu`. |
 | `passes` | string | - | `1`, `true` ou `oui` pour afficher uniquement les événements `TERMINE`. |
 | `page` | entier | `1` | Numéro de page. |
 | `page_size` | entier | `12` | Nombre d'éléments par page (maximum `50`). |
@@ -61,7 +67,15 @@ Calcul de `places_restantes` (le même que pour `GET /api/evenements/<id>/`) :
 ### Exemple de requête
 
 ```http
-GET /api/evenements/?categorie=1&recherche=IA&page=1&page_size=12
+GET /api/evenements/?categorie=1&lieu=Amphi&date_debut=2027-03-01&date_fin=2027-03-31&recherche=IA&page=1&page_size=12
+```
+
+### `400 Bad Request`
+
+Date invalide pour `date`, `date_debut` ou `date_fin` :
+
+```json
+{ "date": ["Date invalide : utilisez le format YYYY-MM-DD."] }
 ```
 
 ## Authentification (US02)
