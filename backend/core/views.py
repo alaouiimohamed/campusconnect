@@ -4,8 +4,9 @@ from datetime import date
 from django.db import DatabaseError, connection, transaction
 from django.db.models import Count, F, Q
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from rest_framework import generics, status
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -83,6 +84,18 @@ class EvenementPagination(PageNumberPagination):
     max_page_size = 50
 
 
+def _parser_date_filtre(valeur, nom_champ):
+    try:
+        date_val = parse_date(valeur)
+    except ValueError:
+        date_val = None
+    if date_val is None:
+        raise ValidationError(
+            {nom_champ: ["Date invalide : utilisez le format YYYY-MM-DD."]}
+        )
+    return date_val
+
+
 class EvenementListCreateView(generics.ListCreateAPIView):
     """GET et POST /api/evenements/ (US04 & US07).
 
@@ -90,9 +103,12 @@ class EvenementListCreateView(generics.ListCreateAPIView):
     - Par défaut : PUBLIE, COMPLET, EN_COURS.
     - Avec ?passes=1 : uniquement TERMINE.
     - BROUILLON, EN_ATTENTE et ANNULE ne sont jamais retournés.
-    Filtres : ?categorie=<id>, ?recherche=<texte> (ou ?q=<texte>), ?passes=1,
-    ?centre=<slug> (centre d'intérêt), ?du=AAAA-MM-JJ et ?au=AAAA-MM-JJ
-    (jour de début, bornes incluses), ?disponibles=1 (places restantes).
+    Filtres : ?categorie=<id>, ?recherche=<texte> (ou ?q=<texte> ; titre,
+    description et lieu), ?passes=1, ?centre=<slug> (centre d'intérêt),
+    ?lieu=<texte>, ?date=AAAA-MM-JJ, ?date_debut=AAAA-MM-JJ et
+    ?date_fin=AAAA-MM-JJ (400 si la date est invalide), ?du=AAAA-MM-JJ et
+    ?au=AAAA-MM-JJ (jour de début, bornes incluses ; liste vide si la date
+    est invalide), ?disponibles=1 (places restantes).
 
     POST : création d'un événement, réservée aux rôles ORGANISATEUR et
     PROFESSEUR (401 sans jeton, 403 sinon).
@@ -143,10 +159,36 @@ class EvenementListCreateView(generics.ListCreateAPIView):
                 return queryset.none()
             queryset = queryset.filter(categories__id=int(categorie_id)).distinct()
 
+        lieu = (params.get("lieu") or "").strip()
+        if lieu:
+            queryset = queryset.filter(lieu__icontains=lieu)
+
+        date_param = (params.get("date") or "").strip()
+        if date_param:
+            queryset = queryset.filter(
+                date_debut__date=_parser_date_filtre(date_param, "date")
+            )
+
+        date_debut_param = (params.get("date_debut") or "").strip()
+        if date_debut_param:
+            queryset = queryset.filter(
+                date_debut__date__gte=_parser_date_filtre(
+                    date_debut_param, "date_debut"
+                )
+            )
+
+        date_fin_param = (params.get("date_fin") or "").strip()
+        if date_fin_param:
+            queryset = queryset.filter(
+                date_debut__date__lte=_parser_date_filtre(date_fin_param, "date_fin")
+            )
+
         recherche = (params.get("recherche") or params.get("q") or "").strip()
         if recherche:
             queryset = queryset.filter(
-                Q(titre__icontains=recherche) | Q(lieu__icontains=recherche)
+                Q(titre__icontains=recherche)
+                | Q(description__icontains=recherche)
+                | Q(lieu__icontains=recherche)
             )
 
         centre = (params.get("centre") or "").strip()
