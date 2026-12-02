@@ -41,7 +41,7 @@ function messageForError(error) {
  * puis redirection vers l'espace du rôle (/accueil ou /organisateur).
  * « Mot de passe oublié ? » fera l'objet d'une tâche séparée.
  */
-export default function LoginForm() {
+export default function LoginForm({ space = "etudiant" }) {
   const { login } = useAuth();
   const navigate = useNavigate();
   const formRef = useRef(null);
@@ -159,7 +159,10 @@ export default function LoginForm() {
 
       <p className="login-card__footer">
         <span>Pas encore de compte ?</span>{" "}
-        <Link to="/inscription" className="login-card__link">
+        <Link
+          to={space === "organisateur" ? "/organisateur/inscription" : "/inscription"}
+          className="login-card__link"
+        >
           Créer un compte
         </Link>
       </p>

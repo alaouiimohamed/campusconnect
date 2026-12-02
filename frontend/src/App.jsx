@@ -1,5 +1,6 @@
 import { Route, Routes } from "react-router";
 import AuthProvider from "./auth/AuthProvider";
+import AccountChoicePage from "./pages/AccountChoicePage";
 import { ORGANIZER_ROLES } from "./auth/roles";
 import { RedirectIfAuthenticated, RequireAuth } from "./auth/routes";
 import CreateEventPage from "./pages/CreateEventPage";
@@ -17,8 +18,20 @@ export default function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/inscription" element={<RegisterPage />} />
         <Route path="/organisateur/inscription" element={<OrganizerRegisterPage />} />
+        <Route
+          path="/inscription/choix"
+          element={<AccountChoicePage mode="inscription" />}
+        />
         <Route element={<RedirectIfAuthenticated />}>
           <Route path="/connexion" element={<LoginPage />} />
+          <Route
+            path="/organisateur/connexion"
+            element={<LoginPage space="organisateur" />}
+          />
+          <Route
+            path="/connexion/choix"
+            element={<AccountChoicePage mode="connexion" />}
+          />
         </Route>
         <Route element={<RequireAuth />}>
           <Route path="/accueil" element={<SpacePage title="Accueil" />} />
