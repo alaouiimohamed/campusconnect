@@ -1,8 +1,18 @@
+from decimal import Decimal
+
 from django.utils import timezone
 from rest_framework import serializers
 
 from .inscriptions import places_restantes, position_liste_attente
-from .models import Categorie, Evenement, Inscription
+from .models import (
+    Categorie,
+    CentreInteret,
+    Evenement,
+    Filiere,
+    Inscription,
+    Paiement,
+    Preferences,
+)
 from .statuts import STATUTS_A_REVALIDER
 
 # Statuts qu'un organisateur peut choisir à la création :
@@ -35,6 +45,38 @@ class CategorieResumeSerializer(serializers.ModelSerializer):
     class Meta:
         model = Categorie
         fields = ["id", "nom"]
+
+
+class CentreInteretSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CentreInteret
+        fields = ["id", "nom", "slug"]
+
+
+class FiliereSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Filiere
+        fields = ["id", "nom", "abrv"]
+
+
+def _programme_valide(value):
+    """Programme : liste de {"heure": "14:00", "titre": "…"} (20 étapes au plus)."""
+    if not isinstance(value, list):
+        raise serializers.ValidationError("Envoyez une liste d'étapes.")
+    if len(value) > 20:
+        raise serializers.ValidationError("20 étapes au plus.")
+    etapes = []
+    for etape in value:
+        if not isinstance(etape, dict):
+            raise serializers.ValidationError(
+                "Chaque étape doit contenir « heure » et « titre »."
+            )
+        heure = str(etape.get("heure", "")).strip()[:10]
+        titre = str(etape.get("titre", "")).strip()[:150]
+        if not titre:
+            raise serializers.ValidationError("Chaque étape doit avoir un titre.")
+        etapes.append({"heure": heure, "titre": titre})
+    return etapes
 
 
 class CategorieSerializer(serializers.ModelSerializer):
@@ -116,6 +158,14 @@ class EvenementCreateSerializer(serializers.ModelSerializer):
             "max_string_length": "Valeur trop grande.",
         },
     )
+    prix = serializers.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        min_value=Decimal("0.01"),
+        required=False,
+        allow_null=True,
+    )
+    is_paid = serializers.SerializerMethodField()
     categories = serializers.PrimaryKeyRelatedField(
         many=True,
         queryset=Categorie.objects.all(),
@@ -126,6 +176,21 @@ class EvenementCreateSerializer(serializers.ModelSerializer):
             "empty": "Choisissez au moins une catégorie.",
             "not_a_list": "Envoyez une liste d'identifiants de catégories.",
         },
+    )
+    image_url = serializers.URLField(
+        max_length=1000,
+        required=False,
+        allow_blank=True,
+        error_messages={"invalid": "Saisissez une URL valide."},
+    )
+    niveau = serializers.CharField(max_length=50, required=False, allow_blank=True)
+    prerequis = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    programme = serializers.JSONField(required=False)
+    centres_interet = serializers.PrimaryKeyRelatedField(
+        many=True, queryset=CentreInteret.objects.all(), required=False
+    )
+    filieres = serializers.PrimaryKeyRelatedField(
+        many=True, queryset=Filiere.objects.all(), required=False
     )
     statut = serializers.ChoiceField(
         choices=STATUTS_CREATION,
@@ -147,12 +212,21 @@ class EvenementCreateSerializer(serializers.ModelSerializer):
             "date_fin",
             "lieu",
             "capacite",
+            "prix",
+            "is_paid",
             "categories",
             "statut",
             "organisateur",
             "motif_refus",
+            "image_url",
+            "image_credit",
+            "niveau",
+            "prerequis",
+            "programme",
+            "centres_interet",
+            "filieres",
         ]
-        read_only_fields = ["id", "organisateur", "motif_refus"]
+        read_only_fields = ["id", "organisateur", "motif_refus", "image_credit"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -163,6 +237,12 @@ class EvenementCreateSerializer(serializers.ModelSerializer):
                 "incorrect_type": "Identifiant de catégorie invalide.",
             }
         )
+
+    def validate_programme(self, value):
+        return _programme_valide(value)
+
+    def get_is_paid(self, instance):
+        return instance.prix is not None
 
     def validate_date_debut(self, value):
         if value <= timezone.now():
@@ -184,6 +264,10 @@ class EvenementCreateSerializer(serializers.ModelSerializer):
             instance.categories.all(), many=True
         ).data
         data["organisateur"] = _organisateur(instance.organisateur)
+        data["centres_interet"] = CentreInteretSerializer(
+            instance.centres_interet.all(), many=True
+        ).data
+        data["filieres"] = FiliereSerializer(instance.filieres.all(), many=True).data
         if not instance.motif_refus:
             data.pop("motif_refus", None)
         return data
@@ -199,6 +283,18 @@ class EvenementUpdateSerializer(EvenementCreateSerializer):
 
     def validate(self, attrs):
         evenement = self.instance
+        if evenement.paiements.filter(
+            statut=Paiement.Statut.EN_ATTENTE,
+            expire_le__gt=timezone.now(),
+        ).exists():
+            raise serializers.ValidationError(
+                {
+                    "detail": "Impossible de modifier l'événement pendant une "
+                    "réservation de paiement en cours. Réessayez après son "
+                    "expiration."
+                }
+            )
+
         if "date_debut" in attrs or "date_fin" in attrs:
             debut = attrs.get("date_debut", evenement.date_debut)
             fin = attrs.get("date_fin", evenement.date_fin)
@@ -211,13 +307,19 @@ class EvenementUpdateSerializer(EvenementCreateSerializer):
             confirmees = evenement.inscriptions.filter(
                 statut=Inscription.Statut.CONFIRMEE
             ).count()
-            if attrs["capacite"] < confirmees:
-                raise serializers.ValidationError(
-                    {
-                        "capacite": "La capacité ne peut pas être inférieure au "
-                        f"nombre d'inscriptions confirmées ({confirmees})."
-                    }
+            reservations = evenement.paiements.filter(
+                statut=Paiement.Statut.EN_ATTENTE,
+                expire_le__gt=timezone.now(),
+            ).count()
+            if attrs["capacite"] < confirmees + reservations:
+                message = (
+                    "La capacité ne peut pas être inférieure au nombre "
+                    f"de places déjà réservées ({confirmees + reservations})."
+                    if reservations
+                    else "La capacité ne peut pas être inférieure au nombre "
+                    f"d'inscriptions confirmées ({confirmees})."
                 )
+                raise serializers.ValidationError({"capacite": message})
         return attrs
 
     def update(self, instance, validated_data):
@@ -296,7 +398,10 @@ class EvenementResumeSerializer(serializers.ModelSerializer):
             "lieu",
             "statut",
             "capacite",
+            "prix",
+            "is_paid",
             "categories",
+            "image_url",
         ]
         read_only_fields = fields
 
@@ -328,7 +433,9 @@ class MesInscriptionSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         data = super().to_representation(instance)
         data["evenement"]["places_restantes"] = places_restantes(
-            instance.evenement, getattr(instance, "confirmees", None)
+            instance.evenement,
+            getattr(instance, "confirmees", None),
+            getattr(instance, "nb_paiements_en_attente", None),
         )
         return data
 
@@ -354,6 +461,10 @@ class MesEvenementSerializer(serializers.ModelSerializer):
             "lieu",
             "categories",
             "motif_refus",
+            "image_url",
+            "capacite",
+            "prix",
+            "is_paid",
         ]
         read_only_fields = fields
 
@@ -362,6 +473,9 @@ class MesEvenementSerializer(serializers.ModelSerializer):
         data["places_restantes"] = places_restantes(
             instance, getattr(instance, "confirmees", None)
         )
+        # Nombres d'inscrits pour la liste « Mes événements » et la liste d'attente.
+        data["confirmees"] = getattr(instance, "confirmees", None)
+        data["liste_attente"] = getattr(instance, "en_attente", None)
         if not instance.motif_refus:
             data.pop("motif_refus", None)
         return data
@@ -371,6 +485,7 @@ class EvenementListSerializer(serializers.ModelSerializer):
     """Représentation d'un événement dans le catalogue public (US04)."""
 
     categories = CategorieResumeSerializer(many=True, read_only=True)
+    centres_interet = CentreInteretSerializer(many=True, read_only=True)
     organisateur = serializers.SerializerMethodField()
     places_restantes = serializers.SerializerMethodField()
 
@@ -385,9 +500,14 @@ class EvenementListSerializer(serializers.ModelSerializer):
             "lieu",
             "capacite",
             "places_restantes",
+            "prix",
+            "is_paid",
             "statut",
             "categories",
+            "centres_interet",
             "organisateur",
+            "image_url",
+            "image_credit",
         ]
 
     def get_organisateur(self, obj):
@@ -397,3 +517,66 @@ class EvenementListSerializer(serializers.ModelSerializer):
         # Même calcul que GET /api/evenements/<id>/ (US09), avec le comptage
         # annoté par la vue de liste quand il est disponible.
         return places_restantes(obj, getattr(obj, "nb_inscrits_confirmes", None))
+
+
+class PreferencesSerializer(serializers.ModelSerializer):
+    """Préférences de l'étudiant (quiz de première connexion, profil).
+
+    En écriture : identifiants (filiere, categories, centres_interet) ; en
+    lecture : objets résumés. Enregistrer marque le quiz comme complété.
+    """
+
+    filiere = serializers.PrimaryKeyRelatedField(
+        queryset=Filiere.objects.all(),
+        allow_null=True,
+        required=False,
+        error_messages={
+            "does_not_exist": "Filière introuvable.",
+            "incorrect_type": "Identifiant de filière invalide.",
+        },
+    )
+    niveau = serializers.ChoiceField(
+        choices=Preferences.Niveau.choices,
+        allow_blank=True,
+        required=False,
+        error_messages={"invalid_choice": "Niveau invalide."},
+    )
+    categories = serializers.PrimaryKeyRelatedField(
+        many=True, queryset=Categorie.objects.all(), required=False
+    )
+    centres_interet = serializers.PrimaryKeyRelatedField(
+        many=True, queryset=CentreInteret.objects.all(), required=False
+    )
+
+    class Meta:
+        model = Preferences
+        fields = [
+            "filiere",
+            "niveau",
+            "categories",
+            "centres_interet",
+            "notif_interets",
+            "notif_application",
+            "notif_email",
+            "rappel_evenements",
+            "statut_quiz",
+            "date_maj",
+        ]
+        read_only_fields = ["statut_quiz", "date_maj"]
+
+    def update(self, instance, validated_data):
+        validated_data["statut_quiz"] = Preferences.StatutQuiz.COMPLETE
+        return super().update(instance, validated_data)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["filiere"] = (
+            FiliereSerializer(instance.filiere).data if instance.filiere else None
+        )
+        data["categories"] = CategorieResumeSerializer(
+            instance.categories.all(), many=True
+        ).data
+        data["centres_interet"] = CentreInteretSerializer(
+            instance.centres_interet.all(), many=True
+        ).data
+        return data

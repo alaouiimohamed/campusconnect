@@ -14,9 +14,15 @@ export const EVENT_FIELDS = [
   "capacite",
 ];
 
+/** Champs facultatifs : détails pratiques, tarif et photo de couverture. */
+export const OPTIONAL_FIELDS = ["niveau", "prerequis", "image_url", "prix"];
+
+export const NIVEAUX = ["Tous niveaux", "Débutant", "Intermédiaire", "Avancé"];
+
 export const TEXT_MAX_LENGTH = 150;
 
 const INTEGER_PATTERN = /^\d+$/;
+const PRICE_PATTERN = /^\d+(?:[.,]\d{1,2})?$/;
 
 /** Un champ obligatoire est complété dès qu'il n'est plus vide. */
 export function isFilled(value) {
@@ -70,6 +76,16 @@ export function validateEvent(values, now = new Date(), { initialDateDebut } = {
 
   if (!isFilled(values.lieu)) errors.lieu = "Le lieu est obligatoire.";
 
+  const image = String(values.image_url ?? "").trim();
+  if (image && !/^https?:\/\/\S+$/i.test(image)) {
+    errors.image_url = "Saisissez une adresse web valide (https://…).";
+  }
+
+  const prix = String(values.prix ?? "").trim();
+  if (prix && (!PRICE_PATTERN.test(prix) || Number(prix.replace(",", ".")) <= 0)) {
+    errors.prix = "Saisissez un prix supérieur à 0, avec 2 décimales au maximum.";
+  }
+
   const capacite = String(values.capacite ?? "").trim();
   if (!capacite) {
     errors.capacite = "La capacité est obligatoire.";
@@ -95,7 +111,25 @@ export function toPayload(values) {
     date_fin: values.date_fin,
     lieu: values.lieu.trim(),
     capacite: Number(values.capacite),
+    ...optionalPayload(values),
   };
+}
+
+/**
+ * Champs facultatifs envoyés seulement s'ils sont renseignés, ou s'ils
+ * l'étaient déjà (modification : un champ vidé est bien effacé).
+ */
+function optionalPayload(values) {
+  const payload = {};
+  for (const name of OPTIONAL_FIELDS) {
+    if (name === "prix") continue;
+    const value = String(values[name] ?? "").trim();
+    if (value || values.initialOptional?.[name]) payload[name] = value;
+  }
+  const prix = String(values.prix ?? "").trim();
+  if (prix) payload.prix = prix.replace(",", ".");
+  else if (values.initialOptional?.prix) payload.prix = null;
+  return payload;
 }
 
 const pad = (number) => String(number).padStart(2, "0");
@@ -123,5 +157,15 @@ export function fromEvenement(evenement) {
     date_fin: toDateTimeInput(evenement.date_fin),
     lieu: evenement.lieu ?? "",
     capacite: evenement.capacite == null ? "" : String(evenement.capacite),
+    prix: evenement.prix == null ? "" : String(evenement.prix),
+    niveau: evenement.niveau ?? "",
+    prerequis: evenement.prerequis ?? "",
+    image_url: evenement.image_url ?? "",
+    initialOptional: {
+      niveau: Boolean(evenement.niveau),
+      prerequis: Boolean(evenement.prerequis),
+      image_url: Boolean(evenement.image_url),
+      prix: evenement.prix != null,
+    },
   };
 }

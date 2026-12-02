@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import campusPhoto from "../../assets/campus-fpk.jpg";
 import { capacityLabel as capacityText, filledRatio } from "./capacity";
+import { formatEventPrice } from "./eventFormat";
 import "./EventCard.css";
 
 /** Nombre de piliers de la colonnade de capacité (docs/design-tokens.md, section 4). */
@@ -33,7 +34,8 @@ function shortDate(iso) {
  *   d'écran (les piliers sont décoratifs).
  * - `to` : lien de la carte (le titre est le lien, toute la carte est cliquable).
  * - `headingLevel` : niveau du titre (3 par défaut).
- * - `imageAlt` : texte de l'image (vide : image décorative).
+ * - `image` : URL de la photo (photo du campus par défaut) ;
+ *   `imageAlt` : texte de l'image (vide : image décorative).
  * Les autres propriétés (data-testid…) sont passées à l'<article>.
  */
 export default function EventCard({
@@ -47,6 +49,8 @@ export default function EventCard({
   capacityLabel,
   to,
   headingLevel = 3,
+  image,
+  priceLabel,
   imageAlt = "",
   ...rest
 }) {
@@ -56,10 +60,24 @@ export default function EventCard({
   return (
     <article className={to ? "event-card event-card--link" : "event-card"} {...rest}>
       <div className="event-card__media">
-        <img className="event-card__image" src={campusPhoto} alt={imageAlt} />
+        <img
+          className="event-card__image"
+          src={image || campusPhoto}
+          alt={imageAlt}
+          loading="lazy"
+        />
         <span className="event-card__place">{place}</span>
       </div>
-      {category && <span className="event-card__tag">{category}</span>}
+      {(category || priceLabel) && (
+        <div className="event-card__tags">
+          {category && <span className="event-card__tag">{category}</span>}
+          {priceLabel && (
+            <span className="event-card__tag event-card__tag--paid">
+              Payant · {priceLabel}
+            </span>
+          )}
+        </div>
+      )}
       <Heading className="event-card__title">
         {to ? (
           <Link className="event-card__link" to={to}>
@@ -111,6 +129,8 @@ export function PublishedEventCard({ evenement, headingLevel, ...rest }) {
       filled={filledRatio(evenement)}
       capacityLabel={capacityText(evenement)}
       to={`/evenements/${id}`}
+      image={evenement.image_url}
+      priceLabel={evenement.is_paid ? formatEventPrice(evenement.prix) : ""}
       headingLevel={headingLevel}
       {...rest}
     />

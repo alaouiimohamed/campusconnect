@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
+import { RETURN_PARAM, withReturn } from "../auth/returnPath";
 import {
   ArrowRightIcon,
   BriefcaseIcon,
@@ -7,8 +8,8 @@ import {
   LogInIcon,
   UserPlusIcon,
 } from "../components/icons";
-import SiteFooter from "../components/site/SiteFooter";
-import SiteHeader from "../components/site/SiteHeader";
+import SiteFooter from "../components/layout/SiteFooter";
+import SiteHeader from "../components/layout/SiteHeader";
 import "./AccountChoicePage.css";
 
 const MODES = {
@@ -48,6 +49,10 @@ const MODES = {
  */
 export default function AccountChoicePage({ mode }) {
   const config = MODES[mode];
+  // Page à retrouver après la connexion ou l'inscription (?retour=).
+  const [searchParams] = useSearchParams();
+  const returnPath = searchParams.get(RETURN_PARAM);
+  const link = (to) => withReturn(to, returnPath);
   const { icon: TitleIcon } = config;
 
   useEffect(() => {
@@ -69,7 +74,7 @@ export default function AccountChoicePage({ mode }) {
           <p className="choice-card__subtitle">{config.subtitle}</p>
 
           <div className="choice-card__options">
-            <Link to={config.organizer.to} className="choice-option">
+            <Link to={link(config.organizer.to)} className="choice-option">
               <span className="choice-option__icon">
                 <BriefcaseIcon />
               </span>
@@ -80,7 +85,10 @@ export default function AccountChoicePage({ mode }) {
               <ArrowRightIcon className="choice-option__arrow" />
             </Link>
 
-            <Link to={config.visitor.to} className="choice-option choice-option--light">
+            <Link
+              to={link(config.visitor.to)}
+              className="choice-option choice-option--light"
+            >
               <span className="choice-option__icon">
                 <GraduationCapIcon />
               </span>
@@ -94,7 +102,7 @@ export default function AccountChoicePage({ mode }) {
 
           <p className="choice-card__switch">
             <span>{config.switchText}</span>{" "}
-            <Link to={config.switchLink.to} className="choice-card__link">
+            <Link to={link(config.switchLink.to)} className="choice-card__link">
               {config.switchLink.label}
             </Link>
           </p>

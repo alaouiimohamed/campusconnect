@@ -67,6 +67,7 @@ def test_connexion_reussie(api_client, utilisateur):
         "last_name": "Benali",
         "email": "amina.benali@example.com",
         "role": "ETUDIANT",
+        "quiz_a_faire": True,
     }
     assert AccessToken(body["access"])["user_id"] == str(utilisateur.id)
     assert RefreshToken(body["refresh"])["user_id"] == str(utilisateur.id)
@@ -240,6 +241,7 @@ def test_me_avec_jeton(api_client, utilisateur):
         "last_name": "Benali",
         "email": "amina.benali@example.com",
         "role": "ETUDIANT",
+        "quiz_a_faire": True,
     }
 
 

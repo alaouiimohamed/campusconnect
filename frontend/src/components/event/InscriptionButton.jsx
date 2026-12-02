@@ -1,15 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
-import { loginPathFor } from "../../auth/returnPath";
+import { loginPathFor, withReturn } from "../../auth/returnPath";
 import { useAuth } from "../../auth/useAuth";
 import {
   annulerInscription,
   getMesInscriptions,
   inscrire,
 } from "../../services/inscriptions";
+import { creerSessionCheckout, redirigerVersCheckout } from "../../services/paiements";
+import BrandPreloader from "../layout/BrandPreloader";
+import useMinimumLoadingDuration from "../layout/useMinimumLoadingDuration";
 import ConfirmDialog from "../dialog/ConfirmDialog";
-import { CheckIcon } from "../icons";
-import { isComplet } from "./capacity";
+import { CheckIcon, ClockIcon, InfoIcon, TicketIcon, CalendarIcon } from "../icons";
+import { downloadIcs } from "./calendar";
+import { filledRatio, isComplet } from "./capacity";
+import { formatEventPrice, shortDate } from "./eventFormat";
+import FavoriteButton from "./FavoriteButton";
+import SeatsGauge from "./SeatsGauge";
 import "./InscriptionButton.css";
 
 /** Statuts d'événement ouverts aux inscriptions (COMPLET : liste d'attente). */
@@ -33,9 +40,12 @@ const MESSAGES = {
   notFound: "Événement introuvable.",
   refused: "L'inscription n'a pas pu être enregistrée.",
   cancelRefused: "L'annulation n'a pas pu être enregistrée.",
+  paidCancellation: "Pour annuler une inscription payée, contactez l'organisateur.",
   network:
     "Impossible de joindre le serveur. Vérifiez votre connexion internet puis réessayez.",
   server: "Une erreur inattendue est survenue. Réessayez plus tard.",
+  cancelNote:
+    "Annulation possible avant l'événement : votre place est proposée à l'étudiant suivant.",
 };
 
 function waitlistMessage(position) {
@@ -64,6 +74,20 @@ function errorMessage(error, refused = MESSAGES.refused) {
   return MESSAGES.server;
 }
 
+/** « 18 places restantes sur 40 », « Complet · 40 / 40 places »… */
+function placesText({ capacite, places_restantes, statut }) {
+  const complet = statut === "COMPLET" || places_restantes === 0;
+  if (!Number.isInteger(capacite)) return "Places non limitées";
+  if (complet) return `Complet · ${capacite} / ${capacite} places`;
+  const places = Number.isInteger(places_restantes) ? places_restantes : capacite;
+  return places > 1
+    ? `${places} places restantes sur ${capacite}`
+    : `${places} place restante sur ${capacite}`;
+}
+
+/** Paramètre ?inscrire=1 : l'inscription reprend après la connexion. */
+export const AUTO_REGISTER_PARAM = "inscrire";
+
 function aCommence({ date_debut }, now = new Date()) {
   return new Date(date_debut) <= now;
 }
@@ -81,16 +105,21 @@ function annulationFermee(evenement) {
 }
 
 /**
- * Bouton d'inscription à un événement (US09) et d'annulation (US10), pour
- * la page de détail (US05).
+ * Carte d'inscription de la page d'un événement (US05, US09, US10) : places
+ * restantes, jauge, puis selon le cas (maquette « Carte d'inscription ·
+ * états ») :
  *
- * - Visiteur : « Se connecter pour s'inscrire » → /connexion, puis retour ici.
+ * - Visiteur : « S'inscrire à l'événement » → /connexion, puis retour ici
+ *   avec ?inscrire=1 : l'inscription reprend automatiquement
+ *   (`autoRegister`), après le quiz de première connexion le cas échéant.
  * - Rôle autre qu'ETUDIANT : court message, sans bouton.
- * - Étudiant non inscrit : « S'inscrire » (places disponibles) ou « Rejoindre
- *   la liste d'attente » (complet) ; inscriptions fermées (événement
- *   commencé, en cours, terminé) : message, sans bouton.
- * - Étudiant inscrit (état lu dans GET /api/inscriptions/mes/) : « Inscrit »
- *   ou « En liste d'attente, position N », et « Annuler mon inscription » ou
+ * - Étudiant non inscrit : « S'inscrire à l'événement » (places disponibles)
+ *   ou « Rejoindre la liste d'attente » (complet), et « Ajouter aux
+ *   favoris » ; inscriptions fermées (événement commencé, en cours,
+ *   terminé) : message, sans bouton.
+ * - Étudiant inscrit (état lu dans GET /api/inscriptions/mes/) : « Vous êtes
+ *   inscrit(e) » ou « En liste d'attente, position N », « Ajouter au
+ *   calendrier » et « Annuler mon inscription » ou
  *   « Quitter la liste d'attente », après confirmation dans une boîte de
  *   dialogue ; événement commencé : message, sans bouton d'annulation.
  * - Après la réponse de l'API : message de confirmation (focus dessus), et
@@ -99,12 +128,20 @@ function annulationFermee(evenement) {
  * - Erreurs (400, 401, 403, 404, réseau) : « Erreur : … », avec le message
  *   de l'API quand il existe ; après un 400 ou un 404, l'état est relu.
  *
- * `evenement` : { id, statut, date_debut, places_restantes } (réponse de
- * GET /api/evenements/<id>/). Passer `key={evenement.id}` pour repartir
- * d'un état neuf en changeant d'événement.
+ * `evenement` : réponse de GET /api/evenements/<id>/. Passer
+ * `key={evenement.id}` pour repartir d'un état neuf en changeant
+ * d'événement. `autoRegister` : inscrire dès que possible (une seule fois),
+ * puis `onAutoRegisterDone()`.
  */
-export default function InscriptionButton({ evenement, onRegistered, onCancelled }) {
+export default function InscriptionButton({
+  evenement,
+  onRegistered,
+  onCancelled,
+  autoRegister = false,
+  onAutoRegisterDone,
+}) {
   const { status, user } = useAuth();
+  const showSessionPreloader = useMinimumLoadingDuration(status === "loading");
   const location = useLocation();
   const isStudent = status === "authenticated" && user?.role === "ETUDIANT";
   const userId = user?.id;
@@ -156,6 +193,11 @@ export default function InscriptionButton({ evenement, onRegistered, onCancelled
     setSubmitting(true);
     setFeedback(null);
     try {
+      if (evenement.is_paid) {
+        const session = await creerSessionCheckout(evenement.id);
+        redirigerVersCheckout(session.checkout_url);
+        return;
+      }
       const reponse = await inscrire(evenement.id);
       setLocal({ inscription: reponse });
       setFeedback({
@@ -168,9 +210,12 @@ export default function InscriptionButton({ evenement, onRegistered, onCancelled
       });
       onRegistered?.(reponse);
     } catch (error) {
-      setFeedback({ type: "error", text: errorMessage(error) });
+      setFeedback({
+        type: "error",
+        text: (evenement.is_paid && error?.data?.detail) || errorMessage(error),
+      });
       // Déjà inscrit, ou inscriptions fermées entre-temps : l'état est relu.
-      if (error?.status === 400) reload();
+      if (error?.status === 400 || error?.status === 409) reload();
     } finally {
       setSubmitting(false);
     }
@@ -217,21 +262,74 @@ export default function InscriptionButton({ evenement, onRegistered, onCancelled
   const inscription = local ? local.inscription : found;
   const enAttente = inscription?.statut === "LISTE_ATTENTE";
 
+  // Retour de la connexion avec ?inscrire=1 : l'inscription reprend dès que
+  // l'état est connu, si l'étudiant n'est pas déjà inscrit.
+  const autoState = !autoRegister
+    ? null
+    : status === "loading" || (isStudent && !local && mes.key !== mesKey)
+      ? "wait"
+      : isStudent &&
+          !local &&
+          !mes.error &&
+          !inscription &&
+          inscriptionsOuvertes(evenement) &&
+          (!evenement.is_paid || !isComplet(evenement))
+        ? "register"
+        : "skip";
+  const autoHandled = useRef(false);
+  useEffect(() => {
+    if (!autoState || autoState === "wait" || autoHandled.current) return;
+    autoHandled.current = true;
+    // L'inscription (asynchrone) démarre hors du rendu de l'effet.
+    if (autoState === "register") Promise.resolve().then(handleRegister);
+    onAutoRegisterDone?.();
+    // handleRegister lit l'état courant : un seul déclenchement voulu.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoState]);
+
+  const here = `${location.pathname}`;
+  const loginTarget = loginPathFor(`${here}?${AUTO_REGISTER_PARAM}=1`);
+  const registerTarget = withReturn("/inscription", `${here}?${AUTO_REGISTER_PARAM}=1`);
+  const complet = isComplet(evenement);
+  const registered = Boolean(
+    inscription && INSCRIPTIONS_ACTIVES.includes(inscription.statut),
+  );
+  let note = null;
+
   let content;
-  if (status === "loading") {
+  if (showSessionPreloader) {
     content = (
-      <p className="inscription__muted" role="status">
-        Chargement de votre session…
-      </p>
+      <BrandPreloader
+        className="brand-preloader--inline"
+        label="Chargement de votre session…"
+      />
     );
   } else if (status !== "authenticated") {
     content = (
-      <Link
-        className="inscription__button"
-        to={loginPathFor(`${location.pathname}${location.search}`)}
-      >
-        Se connecter pour s'inscrire
-      </Link>
+      <>
+        <Link className="inscription__button" to={loginTarget}>
+          <TicketIcon />
+          <span>
+            {evenement.is_paid
+              ? `Réserver et payer · ${formatEventPrice(evenement.prix)}`
+              : "S'inscrire à l'événement"}
+          </span>
+        </Link>
+        <p className="inscription__info">
+          <InfoIcon />
+          <span>
+            Visiteur ?{" "}
+            <Link className="inscription__link" to={loginTarget}>
+              Connectez-vous
+            </Link>{" "}
+            pour vous inscrire, ou{" "}
+            <Link className="inscription__link" to={registerTarget}>
+              créez un compte
+            </Link>
+            .
+          </span>
+        </p>
+      </>
     );
   } else if (!isStudent) {
     content = <p className="inscription__muted">{MESSAGES.notStudent}</p>;
@@ -254,26 +352,49 @@ export default function InscriptionButton({ evenement, onRegistered, onCancelled
         </button>
       </div>
     );
-  } else if (inscription && INSCRIPTIONS_ACTIVES.includes(inscription.statut)) {
+  } else if (registered) {
     const fermee = annulationFermee(evenement);
+    const paid = evenement.is_paid === true;
+    const depuis = shortDate(inscription.date_inscription);
     content = (
       <>
-        <p className="inscription__state">
-          {enAttente ? (
-            waitlistLabel(inscription.position_liste_attente)
-          ) : (
-            <>
-              Inscrit <CheckIcon />
-            </>
-          )}
-        </p>
-        {fermee ? (
-          <p className="inscription__muted">{fermee}</p>
+        <div
+          className={
+            enAttente
+              ? "inscription__state inscription__state--waitlist"
+              : "inscription__state"
+          }
+        >
+          {enAttente ? <ClockIcon /> : <CheckIcon />}
+          <div>
+            <p className="inscription__state-title">
+              {enAttente
+                ? waitlistLabel(inscription.position_liste_attente)
+                : "Vous êtes inscrit(e)"}
+            </p>
+            <p className="inscription__state-detail">
+              {enAttente ? "Liste d'attente" : "Confirmée"}
+              {depuis && ` · inscription du ${depuis}`}
+            </p>
+          </div>
+        </div>
+        {!enAttente && !fermee && (
+          <button
+            type="button"
+            className="inscription__button inscription__button--outline"
+            onClick={() => downloadIcs(evenement)}
+          >
+            <CalendarIcon />
+            <span>Ajouter au calendrier</span>
+          </button>
+        )}
+        {fermee || paid ? (
+          <p className="inscription__muted">{fermee || MESSAGES.paidCancellation}</p>
         ) : (
           <button
             ref={cancelButtonRef}
             type="button"
-            className="inscription__button inscription__button--secondary"
+            className="inscription__button inscription__button--danger"
             onClick={openConfirmation}
             aria-haspopup="dialog"
           >
@@ -282,26 +403,66 @@ export default function InscriptionButton({ evenement, onRegistered, onCancelled
         )}
       </>
     );
+    if (!fermee && !paid) note = MESSAGES.cancelNote;
+  } else if (complet && evenement.is_paid) {
+    content = (
+      <p className="inscription__muted">
+        Il n'y a plus de places disponibles pour cet événement payant.
+      </p>
+    );
   } else if (!inscriptionsOuvertes(evenement)) {
     content = <p className="inscription__muted">{MESSAGES.closed}</p>;
   } else {
     content = (
-      <button
-        type="button"
-        className="inscription__button"
-        onClick={handleRegister}
-        disabled={submitting}
-        aria-busy={submitting || undefined}
-      >
-        {submitting && "Inscription en cours…"}
-        {!submitting &&
-          (isComplet(evenement) ? "Rejoindre la liste d'attente" : "S'inscrire")}
-      </button>
+      <>
+        <button
+          type="button"
+          className={
+            complet
+              ? "inscription__button inscription__button--dark"
+              : "inscription__button"
+          }
+          onClick={handleRegister}
+          disabled={submitting}
+          aria-busy={submitting || undefined}
+        >
+          {!complet && <TicketIcon />}
+          <span>
+            {submitting &&
+              (evenement.is_paid ? "Ouverture du paiement…" : "Inscription en cours…")}
+            {!submitting &&
+              (complet
+                ? "Rejoindre la liste d'attente"
+                : evenement.is_paid
+                  ? `Réserver et payer · ${formatEventPrice(evenement.prix)}`
+                  : "S'inscrire à l'événement")}
+          </span>
+        </button>
+        {complet ? (
+          <p className="inscription__info">
+            <ClockIcon />
+            <span>
+              Si une place se libère, le premier étudiant de la liste est confirmé et
+              prévenu.
+            </span>
+          </p>
+        ) : (
+          <FavoriteButton evenement={evenement} variant="full" />
+        )}
+      </>
     );
+    if (!complet) note = MESSAGES.cancelNote;
   }
 
   return (
-    <div className="inscription">
+    <section className="inscription" aria-labelledby="inscription-title">
+      <h2 id="inscription-title" className="inscription__title">
+        {registered ? "Votre inscription" : "Inscription"}
+      </h2>
+      <p className="inscription__places" data-testid="places-restantes">
+        {placesText(evenement)}
+      </p>
+      <SeatsGauge filled={filledRatio(evenement)} className="inscription__gauge" />
       {content}
       {feedback?.type === "success" && (
         <p
@@ -346,6 +507,7 @@ export default function InscriptionButton({ evenement, onRegistered, onCancelled
           </p>
         </ConfirmDialog>
       )}
-    </div>
+      {note && <p className="inscription__note">{note}</p>}
+    </section>
   );
 }

@@ -1,20 +1,20 @@
 const SEGMENTS = 20;
 
 /**
- * Jauge de 20 segments : la part teal correspond aux places prises.
- * Décorative : le nombre de places est toujours écrit à côté.
- * Styles dans EventCard.css.
+ * Jauge de 20 piliers : la part teal correspond aux places prises.
+ * `filled` : part des places occupées, de 0 à 1 (voir filledRatio dans
+ * capacity.js). Décorative : le nombre de places est toujours écrit à côté.
+ * Styles dans EventTile.css.
  */
-export default function SeatsGauge({ capacite, placesRestantes, className = "" }) {
-  const taken = capacite > 0 ? (capacite - placesRestantes) / capacite : 1;
-  const filled = Math.round(Math.min(Math.max(taken, 0), 1) * SEGMENTS);
+export default function SeatsGauge({ filled = 0, className = "" }) {
+  const count = Math.round(Math.min(Math.max(filled, 0), 1) * SEGMENTS);
   return (
     <span className={`seats-gauge ${className}`.trim()} aria-hidden="true">
       {Array.from({ length: SEGMENTS }, (_, index) => (
         <span
           key={index}
           className={
-            index < filled
+            index < count
               ? "seats-gauge__cell seats-gauge__cell--on"
               : "seats-gauge__cell"
           }

@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { PublishedEventCard } from "../components/event/EventCard";
+import { longDay } from "../components/event/eventFormat";
+import { XIcon } from "../components/icons";
+import BrandPreloader from "../components/layout/BrandPreloader";
+import useMinimumLoadingDuration from "../components/layout/useMinimumLoadingDuration";
+import SiteFooter from "../components/layout/SiteFooter";
 import SiteHeader from "../components/layout/SiteHeader";
 import {
   CATALOGUE_PAGE_SIZE,
@@ -41,12 +46,15 @@ export default function CataloguePage() {
   const recherche = searchParams.get("recherche") ?? "";
   const categorie = searchParams.get("categorie") ?? "";
   const page = readPage(searchParams.get("page"));
+  // Jour choisi depuis l'accueil (« Voir tous les événements du jeudi »).
+  const du = searchParams.get("du") ?? "";
+  const au = searchParams.get("au") ?? "";
   const titleRef = useRef(null);
 
   // Événements : la réponse garde la clé de sa requête ; tant qu'elle ne
   // correspond pas aux filtres affichés, la liste est en chargement.
   const [attempt, setAttempt] = useState(0);
-  const requestKey = JSON.stringify([categorie, recherche, page, attempt]);
+  const requestKey = JSON.stringify([categorie, recherche, du, au, page, attempt]);
   const [result, setResult] = useState({ key: null, data: null, error: null });
 
   // Catégories : même principe, avec leur propre « Réessayer ».
@@ -63,14 +71,14 @@ export default function CataloguePage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    const key = JSON.stringify([categorie, recherche, page, attempt]);
-    getCatalogue({ categorie, recherche, page }, { signal: controller.signal })
+    const key = JSON.stringify([categorie, recherche, du, au, page, attempt]);
+    getCatalogue({ categorie, recherche, du, au, page }, { signal: controller.signal })
       .then((data) => setResult({ key, data, error: null }))
       .catch((error) => {
         if (error?.name !== "AbortError") setResult({ key, data: null, error });
       });
     return () => controller.abort();
-  }, [categorie, recherche, page, attempt]);
+  }, [categorie, recherche, du, au, page, attempt]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -112,15 +120,21 @@ export default function CataloguePage() {
     titleRef.current?.focus();
   }
 
-  const loading = result.key !== requestKey;
+  const requestLoading = result.key !== requestKey;
+  const minimumInitialLoading = useMinimumLoadingDuration(result.key === null);
+  const loading = requestLoading || minimumInitialLoading;
   const error = loading ? null : result.error;
   const data = loading ? null : result.data;
   const events = data?.results ?? [];
   const count = data?.count ?? 0;
   const totalPages = Math.max(1, Math.ceil(count / CATALOGUE_PAGE_SIZE));
-  const hasFilters = Boolean(recherche || categorie);
+  const hasFilters = Boolean(recherche || categorie || du || au);
 
   const categoriesLoading = categoriesResult.attempt !== categoriesAttempt;
+  const minimumInitialCategoriesLoading = useMinimumLoadingDuration(
+    categoriesResult.attempt === -1,
+  );
+  const showCategoriesPreloader = categoriesLoading || minimumInitialCategoriesLoading;
   const categories = categoriesResult.data;
 
   let errorMessage = MESSAGES.server;
@@ -128,7 +142,7 @@ export default function CataloguePage() {
   else if (error?.isNetworkError) errorMessage = MESSAGES.network;
 
   return (
-    <>
+    <div className="page">
       <SiteHeader />
       <main className="catalogue">
         <h1 ref={titleRef} className="catalogue__title" tabIndex={-1}>
@@ -191,10 +205,13 @@ export default function CataloguePage() {
               </li>
             ))}
           </ul>
-          {categoriesLoading && (
-            <p className="catalogue__muted">Chargement des catégories…</p>
+          {showCategoriesPreloader && (
+            <BrandPreloader
+              className="brand-preloader--inline"
+              label="Chargement des catégories…"
+            />
           )}
-          {!categoriesLoading && categoriesResult.error && (
+          {!showCategoriesPreloader && categoriesResult.error && (
             <div className="catalogue__alert" role="alert">
               <p>Erreur : {MESSAGES.categories}</p>
               <button
@@ -208,9 +225,34 @@ export default function CataloguePage() {
           )}
         </div>
 
-        <p className="catalogue__status" role="status">
-          {loading ? "Chargement des événements…" : data && countLabel(count)}
-        </p>
+        {(du || au) && (
+          <p className="catalogue__day-filter">
+            <span>
+              {du && du === au
+                ? `Événements du ${longDay(`${du}T12:00:00`).toLowerCase()}`
+                : `Événements du ${du || "…"} au ${au || "…"}`}
+            </span>
+            <button
+              type="button"
+              className="catalogue__day-clear"
+              onClick={() => updateParams({ du: "", au: "" })}
+            >
+              <XIcon />
+              <span className="visually-hidden">Retirer le filtre de date</span>
+            </button>
+          </p>
+        )}
+
+        {loading ? (
+          <BrandPreloader
+            className="brand-preloader--page"
+            label="Chargement des événements…"
+          />
+        ) : (
+          <p className="catalogue__status" role="status">
+            {data && countLabel(count)}
+          </p>
+        )}
 
         {error && (
           <div className="catalogue__alert" role="alert">
@@ -284,6 +326,7 @@ export default function CataloguePage() {
           </nav>
         )}
       </main>
-    </>
+      <SiteFooter />
+    </div>
   );
 }

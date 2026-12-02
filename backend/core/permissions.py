@@ -22,6 +22,12 @@ class EstEtudiantMesInscriptions(EstEtudiant):
     message = "Seuls les étudiants ont des inscriptions."
 
 
+class EstEtudiantPreferences(EstEtudiant):
+    """Préférences et recommandations, réservées aux étudiants."""
+
+    message = "Seuls les étudiants ont des préférences et des recommandations."
+
+
 class EstOrganisateurOuProfesseur(BasePermission):
     """Réservé aux rôles ORGANISATEUR et PROFESSEUR (403 pour les autres).
 

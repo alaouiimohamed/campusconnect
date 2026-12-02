@@ -5,7 +5,8 @@ export const API = "http://api.test";
 /**
  * Simule l'API : `routes` associe « MÉTHODE /chemin/ » à une réponse
  * { status, body }, à un tableau de réponses (une par appel, la dernière se
- * répète) ou à "network" (erreur réseau). Renvoie l'espion de fetch.
+ * répète), à une fonction retournant une réponse, ou à "network" (erreur
+ * réseau). Renvoie l'espion de fetch.
  */
 export function mockApi(routes) {
   const calls = {};
@@ -18,6 +19,7 @@ export function mockApi(routes) {
     const reply = Array.isArray(route)
       ? route[Math.min(index, route.length - 1)]
       : route;
+    if (typeof reply === "function") return reply(url, init);
     if (reply === "network") throw new TypeError("Failed to fetch");
     return new Response(JSON.stringify(reply.body ?? {}), {
       status: reply.status,

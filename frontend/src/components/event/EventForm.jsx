@@ -1,12 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import BrandPreloader from "../layout/BrandPreloader";
+import useMinimumLoadingDuration from "../layout/useMinimumLoadingDuration";
+import SpaceLayout from "../layout/SpaceLayout";
 import { getCategories } from "../../services/evenements";
 import { expireSession } from "../../services/session";
 import { parseApiErrors } from "../auth/registerValidation";
 import FormField from "../form/FormField";
 import EventCard from "./EventCard";
+import { formatEventPrice } from "./eventFormat";
 import {
   EVENT_FIELDS,
+  NIVEAUX,
+  OPTIONAL_FIELDS,
   TEXT_MAX_LENGTH,
   isFilled,
   parseLocalDateTime,
@@ -14,7 +20,9 @@ import {
 } from "./eventValidation";
 import "./EventForm.css";
 
-const EMPTY_VALUES = Object.fromEntries(EVENT_FIELDS.map((name) => [name, ""]));
+const EMPTY_VALUES = Object.fromEntries(
+  [...EVENT_FIELDS, ...OPTIONAL_FIELDS].map((name) => [name, ""]),
+);
 
 const MESSAGES = {
   network:
@@ -63,18 +71,20 @@ export function EventPage({ title, intro = true, children }) {
   }, [title]);
 
   return (
-    <main className="event-form-page">
-      <Link className="event-form-page__back" to="/organisateur">
-        <span aria-hidden="true">← </span>Espace organisateur
-      </Link>
-      <h1 className="event-form-page__title">{title}</h1>
-      {intro && (
-        <p className="event-form-page__intro">
-          Les champs marqués d'un astérisque (*) sont obligatoires.
-        </p>
-      )}
-      {children}
-    </main>
+    <SpaceLayout space="organisateur">
+      <div className="event-form-page">
+        <Link className="event-form-page__back" to="/organisateur/evenements">
+          <span aria-hidden="true">← </span>Mes événements
+        </Link>
+        <h1 className="event-form-page__title">{title}</h1>
+        {intro && (
+          <p className="event-form-page__intro">
+            Les champs marqués d'un astérisque (*) sont obligatoires.
+          </p>
+        )}
+        {children}
+      </div>
+    </SpaceLayout>
   );
 }
 
@@ -113,6 +123,9 @@ export default function EventForm({
   const [categories, setCategories] = useState([]);
   const [categoriesStatus, setCategoriesStatus] = useState("loading"); // loading | ready | error
   const [categoriesRequest, setCategoriesRequest] = useState(0);
+  const showCategoriesPreloader = useMinimumLoadingDuration(
+    categoriesStatus === "loading",
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -133,7 +146,9 @@ export default function EventForm({
   }
 
   function focusFirstError(fieldErrors) {
-    const first = EVENT_FIELDS.find((name) => fieldErrors[name]);
+    const first = [...EVENT_FIELDS, ...OPTIONAL_FIELDS].find(
+      (name) => fieldErrors[name],
+    );
     if (first) formRef.current?.elements.namedItem(first)?.focus();
   }
 
@@ -172,7 +187,10 @@ export default function EventForm({
         // Session refusée : déconnexion, la route protégée renvoie à /connexion.
         expireSession();
       } else if (error?.status === 400) {
-        const apiErrors = parseApiErrors(error.data, EVENT_FIELDS);
+        const apiErrors = parseApiErrors(error.data, [
+          ...EVENT_FIELDS,
+          ...OPTIONAL_FIELDS,
+        ]);
         setErrors(apiErrors.fields);
         setFormError(apiErrors.form);
         focusFirstError(apiErrors.fields);
@@ -248,17 +266,19 @@ export default function EventForm({
               label={<RequiredLabel>Catégorie</RequiredLabel>}
               disabled={categoriesStatus === "loading"}
             >
-              <option value="">
-                {categoriesStatus === "loading"
-                  ? "Chargement des catégories…"
-                  : "Choisir une catégorie"}
-              </option>
+              <option value="">Choisir une catégorie</option>
               {categories.map((categorie) => (
                 <option key={categorie.id} value={String(categorie.id)}>
                   {categorie.nom}
                 </option>
               ))}
             </FormField>
+            {showCategoriesPreloader && (
+              <BrandPreloader
+                className="brand-preloader--inline"
+                label="Chargement des catégories…"
+              />
+            )}
             {categoriesStatus === "error" && (
               <div className="event-form__alert" role="alert">
                 <p>Erreur : {MESSAGES.categories}</p>
@@ -278,6 +298,33 @@ export default function EventForm({
               placeholder="Ex. Programme, intervenants, public visé…"
               rows={5}
             />
+
+            <div className="event-form__details">
+              <h3 className="event-form__details-title">
+                Détails {categoryName ? `· ${categoryName}` : "pratiques"}{" "}
+                <span className="event-form__optional">(facultatif)</span>
+              </h3>
+              <FormField
+                {...fieldProps("niveau")}
+                required={false}
+                as="select"
+                label="Niveau"
+              >
+                <option value="">Non précisé</option>
+                {NIVEAUX.map((niveau) => (
+                  <option key={niveau} value={niveau}>
+                    {niveau}
+                  </option>
+                ))}
+              </FormField>
+              <FormField
+                {...fieldProps("prerequis")}
+                required={false}
+                label="Prérequis et matériel"
+                placeholder="Ex. Aucun, ou ordinateur portable"
+                maxLength={255}
+              />
+            </div>
 
             <h2 className="event-form__section-title">Date et lieu</h2>
             <FormField
@@ -306,6 +353,27 @@ export default function EventForm({
               min={1}
               step={1}
               inputMode="numeric"
+            />
+            <FormField
+              {...fieldProps("prix")}
+              required={false}
+              type="number"
+              label="Prix (MAD)"
+              placeholder="Ex. 50.00"
+              min={0.01}
+              step={0.01}
+              inputMode="decimal"
+            />
+            <p className="event-form__optional">
+              Facultatif. Laissez vide pour un événement gratuit.
+            </p>
+            <FormField
+              {...fieldProps("image_url")}
+              required={false}
+              type="url"
+              label="Photo de couverture (facultatif) · adresse de l'image"
+              placeholder="https://…"
+              inputMode="url"
             />
           </fieldset>
 
@@ -370,6 +438,12 @@ export default function EventForm({
                 hasCapacity
                   ? `${capacite} place${capacite > 1 ? "s" : ""}`
                   : "Capacité à définir"
+              }
+              priceLabel={formatEventPrice(values.prix)}
+              image={
+                /^https?:\/\//i.test(values.image_url ?? "")
+                  ? values.image_url
+                  : undefined
               }
               imageAlt="Photo du campus FPK, image par défaut de l'événement"
             />

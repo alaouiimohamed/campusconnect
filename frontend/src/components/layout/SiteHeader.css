@@ -1,13 +1,17 @@
-/* Barre de navigation des pages publiques. Uniquement des variables de
-   tokens.css ; règles d'accessibilité : docs/design-tokens.md, section 3.
-   Fond blanc : le texte teal y est accepté (contraste 4,5:1), en 16 px
-   semi-gras au minimum. */
+/* Barre de navigation commune. Uniquement des variables de tokens.css ;
+   règles d'accessibilité : docs/design-tokens.md, section 3. Fond blanc :
+   le texte teal y est accepté (contraste 4,5:1), en semi-gras. */
 .site-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   background-color: var(--color-surface);
-  box-shadow: var(--shadow-card);
+  box-shadow:
+    0 1px 0 var(--color-border),
+    0 6px 18px rgb(120 84 48 / 6%);
 }
 
-.site-header__nav {
+.site-header__bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -20,100 +24,194 @@
 .site-header__brand {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
   min-height: var(--touch-target-min);
-  color: var(--color-brand-text);
-  font-family: var(--font-family-heading);
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-bold);
-  text-decoration: none;
+  border-radius: var(--radius-button);
 }
 
 /* Logo utilisé tel quel, sans recoloration, sur fond blanc (section 1) */
 .site-header__logo {
   display: block;
   width: auto;
-  height: var(--space-12);
+  height: 3rem;
+}
+
+.site-header__menu-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target-min);
+  margin-left: auto;
+  padding: var(--space-2) var(--space-4);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-button);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.site-header__menu-button .icon {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+/* Petit écran : menu replié sous la barre */
+.site-header__menu {
+  display: none;
+  flex-basis: 100%;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-block: var(--space-2) var(--space-4);
+}
+
+.site-header__menu--open {
+  display: flex;
 }
 
 .site-header__links {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
+  flex-direction: column;
+  gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-/* Le compte reste à droite, même quand la barre passe sur deux lignes */
-.site-header__account {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  margin-left: auto;
 }
 
 .site-header__link {
   display: inline-flex;
   align-items: center;
   min-height: var(--touch-target-min);
+  border-bottom: 3px solid transparent;
   color: var(--color-text);
-  font-size: var(--font-size-base);
-  font-weight: var(--font-weight-semibold);
+  font-weight: var(--font-weight-medium);
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .site-header__link:hover {
-  text-decoration: underline;
-}
-
-/* Page actuelle : soulignée et en couleur de marque, pas la couleur seule */
-.site-header__link[aria-current="page"] {
   color: var(--color-brand-text);
-  text-decoration: underline;
-  text-decoration-thickness: var(--border-width-error);
-  text-underline-offset: 0.3em;
 }
 
-/* « Créer un compte » : bouton teal, texte blanc de 16 px semi-gras */
+.site-header__link[aria-current="page"] {
+  border-bottom-color: var(--color-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.site-header__notification-link {
+  gap: var(--space-2);
+}
+
+.site-header__notification-link .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.site-header__notification-count {
+  display: inline-grid;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  place-items: center;
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-danger);
+  color: var(--color-on-action);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+}
+
+.site-header__account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.site-header__user {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--font-weight-medium);
+}
+
+.site-header__avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background-color: var(--color-accent);
+  color: var(--color-dark);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+}
+
 .site-header__button {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: var(--space-2);
   min-height: var(--touch-target-min);
   padding: var(--space-2) var(--space-4);
-  border: none;
+  border: 2px solid var(--color-action);
   border-radius: var(--radius-button);
   background-color: var(--color-action);
   color: var(--color-on-action);
   font: inherit;
-  font-size: var(--font-size-base);
   font-weight: var(--font-weight-semibold);
   text-decoration: none;
   cursor: pointer;
 }
 
-/* « Déconnexion » : blanc, bordure et texte noirs */
-.site-header__button--secondary {
-  border: 1px solid var(--color-border);
-  background-color: var(--color-surface);
-  color: var(--color-text);
-}
-
-.site-header__button[aria-busy="true"] {
-  cursor: progress;
-}
-
 .site-header__button .icon {
-  width: var(--icon-size);
-  height: var(--icon-size);
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.site-header__button--outline {
+  background-color: var(--color-surface);
+  color: var(--color-brand-text);
+}
+
+/* « Déconnexion » : bouton crème, comme sur la maquette */
+.site-header__button--soft {
+  border-color: transparent;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  box-shadow: var(--shadow-card);
 }
 
 .site-header__brand:focus-visible,
+.site-header__menu-button:focus-visible,
 .site-header__link:focus-visible,
 .site-header__button:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-action);
   outline-offset: var(--focus-ring-offset);
+}
+
+@media (min-width: 900px) {
+  .site-header__bar {
+    flex-wrap: nowrap;
+    padding-inline: var(--space-8);
+  }
+
+  .site-header__menu-button {
+    display: none;
+  }
+
+  .site-header__menu,
+  .site-header__menu--open {
+    display: flex;
+    flex: 1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-6);
+    padding: 0;
+  }
+
+  .site-header__links {
+    flex-direction: row;
+    gap: var(--space-6);
+  }
 }

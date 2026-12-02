@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 import App from "../App";
-import { validateEvent } from "../components/event/eventValidation";
+import { toPayload, validateEvent } from "../components/event/eventValidation";
 import { getRefreshToken, setTokens } from "../services/session";
 import {
   CATEGORIES,
@@ -85,7 +85,9 @@ describe("CreateEventPage – affichage", () => {
     ]) {
       expect(screen.getByLabelText(`${label} *`)).toBeRequired();
     }
-    expect(screen.queryByLabelText(/photo/i)).not.toBeInTheDocument();
+    // Champs facultatifs : photo de couverture, niveau et prérequis.
+    expect(screen.getByLabelText(/Photo de couverture/)).not.toBeRequired();
+    expect(screen.getByLabelText("Niveau")).not.toBeRequired();
     expect(screen.getByRole("button", { name: DRAFT })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: SUBMIT })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Annuler" })).not.toBeInTheDocument();
@@ -144,6 +146,16 @@ describe("CreateEventPage – affichage", () => {
     expect(within(preview).getByText("Salle 3, FPK")).toBeInTheDocument();
     expect(within(preview).getByText("40 places")).toBeInTheDocument();
     expect(within(preview).queryByText("Date à définir")).not.toBeInTheDocument();
+  });
+
+  it("affiche le prix MAD dans l'aperçu d'un événement payant", async () => {
+    const { user } = setup();
+    await fillForm(user);
+    await user.type(screen.getByLabelText("Prix (MAD)"), "50");
+
+    expect(
+      within(screen.getByTestId("event-preview")).getByText("Payant · 50 MAD"),
+    ).toBeInTheDocument();
   });
 });
 
@@ -254,6 +266,24 @@ describe("validateEvent", () => {
     const errors = validateEvent({ ...valid, titre: "   ", lieu: " " });
     expect(Object.keys(errors)).toEqual(["titre", "lieu"]);
   });
+
+  it("refuse un prix nul ou avec plus de deux décimales", () => {
+    expect(validateEvent({ ...valid, prix: "0" })).toHaveProperty(
+      "prix",
+      "Saisissez un prix supérieur à 0, avec 2 décimales au maximum.",
+    );
+    expect(validateEvent({ ...valid, prix: "12.345" })).toHaveProperty(
+      "prix",
+      "Saisissez un prix supérieur à 0, avec 2 décimales au maximum.",
+    );
+  });
+
+  it("convertit le prix saisi en MAD dans le payload de l'événement", () => {
+    expect(toPayload({ ...valid, prix: "12,50" })).toMatchObject({
+      prix: "12.50",
+    });
+    expect(toPayload({ ...valid, prix: "" })).not.toHaveProperty("prix");
+  });
 });
 
 describe("CreateEventPage – envoi", () => {
@@ -278,9 +308,9 @@ describe("CreateEventPage – envoi", () => {
       capacite: 40,
       statut: "BROUILLON",
     });
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Votre brouillon a été enregistré.",
-    );
+    expect(
+      await screen.findByText("Votre brouillon a été enregistré."),
+    ).toBeInTheDocument();
     // Message lu une seule fois : l'état est retiré de l'historique.
     await waitFor(() => expect(router.state.location.state).toBeNull());
   });
@@ -306,7 +336,8 @@ describe("CreateEventPage – envoi", () => {
     await fillForm(user);
     await user.click(screen.getByRole("button", { name: DRAFT }));
 
-    const banner = await screen.findByRole("status");
+    const bannerText = await screen.findByText("Votre brouillon a été enregistré.");
+    const banner = bannerText.closest('[role="status"]');
     const link = within(banner).getByRole("link", { name: "Modifier cet événement" });
     expect(link).toHaveAttribute("href", "/organisateur/evenements/7/modifier");
 
@@ -326,9 +357,12 @@ describe("CreateEventPage – envoi", () => {
     await fillForm(user);
     await user.click(screen.getByRole("button", { name: DRAFT }));
 
-    const banner = await screen.findByRole("status");
-    expect(banner).toHaveTextContent("Votre brouillon a été enregistré.");
-    expect(within(banner).queryByRole("link")).not.toBeInTheDocument();
+    expect(
+      await screen.findByText("Votre brouillon a été enregistré."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Modifier cet événement" }),
+    ).not.toBeInTheDocument();
   });
 
   it("« Soumettre pour validation » envoie le statut EN_ATTENTE", async () => {
@@ -357,9 +391,9 @@ describe("CreateEventPage – envoi", () => {
     await fillForm(user);
     await user.click(screen.getByRole("button", { name: DRAFT }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Votre brouillon a été enregistré.",
-    );
+    expect(
+      await screen.findByText("Votre brouillon a été enregistré."),
+    ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/organisateur");
     expect(screen.getByText("Bonjour Karim")).toBeInTheDocument();
     expect(callsTo(fetchSpy, "POST /api/evenements/")).toHaveLength(1);
@@ -465,11 +499,18 @@ describe("Espace organisateur – bouton « Créer un événement »", () => {
   it("mène de /organisateur au formulaire", async () => {
     const { user, router } = renderAt("/organisateur", ORGANISATEUR);
 
-    await user.click(await screen.findByRole("link", { name: "Créer un événement" }));
+    // Le bouton du tableau de bord (la barre latérale a aussi ce lien).
+    await waitFor(() =>
+      expect(screen.getByRole("main")).not.toHaveAttribute("aria-busy", "true"),
+    );
+    const main = screen.getByRole("main");
+    await user.click(
+      await within(main).findByRole("link", { name: /Créer un événement/ }),
+    );
 
     expect(await screen.findByRole("heading", TITLE)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(PAGE);
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByText("Chargement des catégories…")).toBeInTheDocument();
   });
 
   it("n'apparaît pas sur l'accueil étudiant", async () => {

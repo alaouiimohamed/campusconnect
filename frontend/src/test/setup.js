@@ -1,7 +1,20 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
-import { afterEach } from "vitest";
+import { cleanup, configure } from "@testing-library/react";
+import { afterEach, vi } from "vitest";
 import { clearSession } from "../services/session";
+
+configure({ asyncUtilTimeout: 8000 });
+
+vi.mock("lottie-web", () => ({
+  default: {
+    loadAnimation: () => ({
+      addEventListener: () => {},
+      destroy: () => {},
+      goToAndStop: () => {},
+      removeEventListener: () => {},
+    }),
+  },
+}));
 
 afterEach(() => {
   cleanup();

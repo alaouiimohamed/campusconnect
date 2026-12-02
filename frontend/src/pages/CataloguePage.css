@@ -238,3 +238,37 @@
   color: var(--color-text);
   font-weight: var(--font-weight-medium);
 }
+
+/* Filtre de jour venu de l'accueil (?du=&au=) */
+.catalogue__day-filter {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-accent);
+  font-weight: var(--font-weight-semibold);
+}
+
+.catalogue__day-clear {
+  display: inline-grid;
+  place-items: center;
+  width: var(--touch-target-min);
+  height: var(--touch-target-min);
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-dark);
+  cursor: pointer;
+}
+
+.catalogue__day-clear .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.catalogue__day-clear:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-action);
+  outline-offset: var(--focus-ring-offset);
+}

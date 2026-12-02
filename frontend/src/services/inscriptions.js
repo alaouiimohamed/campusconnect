@@ -34,3 +34,12 @@ export function annulerInscription(evenementId, options) {
 export function getMesInscriptions(options) {
   return authRequest("/api/inscriptions/mes/", options);
 }
+
+/**
+ * Billet d'une inscription confirmée : GET /api/inscriptions/<id>/billet/.
+ * Renvoie { numero, code, date_inscription, participant, evenement,
+ * qr_contenu } ; 409 si l'inscription n'est pas confirmée.
+ */
+export function getBillet(inscriptionId, options) {
+  return authRequest(`/api/inscriptions/${inscriptionId}/billet/`, options);
+}

@@ -135,14 +135,31 @@ describe("LoginPage – espace organisateur", () => {
     );
   });
 
-  it("connecte un organisateur et le redirige vers /organisateur", async () => {
+  it("connecte un organisateur et le garde dans son espace", async () => {
     mockApi({ "POST /api/auth/login/": loginOk(ORGANISATEUR) });
-    const { user, router } = renderApp("/organisateur/connexion");
+    const { user, router } = renderApp("/organisateur/connexion?retour=%2Fadmin");
 
     await signIn(user, ORGANISATEUR.email);
 
     expect(await screen.findByText("Bonjour Youssef")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/organisateur");
+  });
+
+  it("refuse un compte administrateur sur la connexion organisateur", async () => {
+    const fetchSpy = mockApi({
+      "POST /api/auth/login/": loginOk({ ...ORGANISATEUR, role: "ADMIN" }),
+      "POST /api/auth/logout/": { status: 200, body: {} },
+    });
+    const { user, router } = renderApp("/organisateur/connexion");
+
+    await signIn(user, ORGANISATEUR.email);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Ce compte n'est pas autorisé dans l'espace organisateur.",
+    );
+    expect(router.state.location.pathname).toBe("/organisateur/connexion");
+    expect(callsTo(fetchSpy, "POST /api/auth/logout/")).toHaveLength(1);
+    expect(getAccessToken()).toBeNull();
   });
 });
 
@@ -193,7 +210,9 @@ describe("LoginPage – connexion", () => {
     expect(await screen.findByText("Bonjour Karim")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/organisateur");
     expect(
-      screen.getByRole("link", { name: "Créer un événement" }),
+      within(screen.getByRole("main")).getByRole("link", {
+        name: /Créer un événement/,
+      }),
     ).toBeInTheDocument();
   });
 

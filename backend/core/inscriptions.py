@@ -20,7 +20,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.exceptions import APIException, NotFound
 
-from .models import Evenement, Inscription
+from .models import Evenement, Inscription, Paiement
 from .statuts import STATUTS_OUVERTS, STATUTS_PUBLICS, STATUTS_SANS_ANNULATION
 
 EVENEMENT_INTROUVABLE = "Événement introuvable."
@@ -35,6 +35,7 @@ MESSAGES_FERMEES = {
 }
 DEJA_COMMENCE = "Les inscriptions sont fermées : l'événement a déjà commencé."
 DEJA_INSCRIT = "Vous êtes déjà inscrit à cet événement."
+PAIEMENT_REQUIS = "Cet événement est payant : procédez au paiement pour réserver."
 
 NON_INSCRIT = "Vous n'êtes pas inscrit à cet événement."
 MESSAGES_ANNULATION_FERMEE = {
@@ -63,13 +64,20 @@ def nombre_confirmees(evenement):
     return evenement.inscriptions.filter(statut=Inscription.Statut.CONFIRMEE).count()
 
 
-def places_restantes(evenement, confirmees=None):
-    """Capacité moins les inscriptions CONFIRMEE ; None si pas de capacité."""
+def places_restantes(evenement, confirmees=None, paiements_en_attente=None):
+    """Capacité moins les inscriptions confirmées et les réservations payantes."""
     if evenement.capacite is None:
         return None
     if confirmees is None:
         confirmees = nombre_confirmees(evenement)
-    return max(evenement.capacite - confirmees, 0)
+    if paiements_en_attente is None:
+        paiements_en_attente = getattr(evenement, "nb_paiements_en_attente", None)
+    if paiements_en_attente is None:
+        paiements_en_attente = evenement.paiements.filter(
+            statut=Paiement.Statut.EN_ATTENTE,
+            expire_le__gt=timezone.now(),
+        ).count()
+    return max(evenement.capacite - confirmees - paiements_en_attente, 0)
 
 
 def liste_attente(evenement):
@@ -148,6 +156,8 @@ def inscrire(user, evenement_id):
         inscription = Inscription.objects.filter(user=user, evenement=evenement).first()
         if inscription is not None and inscription.statut in STATUTS_ACTIFS:
             raise InscriptionRefusee(DEJA_INSCRIT)
+        if evenement.prix is not None:
+            raise InscriptionRefusee(PAIEMENT_REQUIS)
 
         # Compté après le verrou : aucune autre inscription ne peut s'intercaler.
         confirmees = nombre_confirmees(evenement)
@@ -207,6 +217,14 @@ def annuler(user, evenement_id):
             if evenement is None or evenement.statut not in STATUTS_PUBLICS:
                 raise NotFound(EVENEMENT_INTROUVABLE)
             raise NotFound(NON_INSCRIT)
+        if Paiement.objects.filter(
+            user=user,
+            evenement=evenement,
+            statut=Paiement.Statut.PAYE,
+        ).exists():
+            raise InscriptionRefusee(
+                "Pour annuler une inscription payée, contactez l'organisateur."
+            )
         if evenement.statut in STATUTS_SANS_ANNULATION:
             raise InscriptionRefusee(MESSAGES_ANNULATION_FERMEE[evenement.statut])
         if evenement.date_debut is None or evenement.date_debut <= timezone.now():

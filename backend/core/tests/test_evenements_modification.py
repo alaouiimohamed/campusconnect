@@ -114,6 +114,8 @@ def test_get_brouillon_par_son_organisateur(organisateur, brouillon, categories)
         "date_fin": response.json()["date_fin"],
         "lieu": "Amphi A, FPK",
         "capacite": 120,
+        "prix": None,
+        "is_paid": False,
         "categories": [{"id": categories[0].id, "nom": "Conférence"}],
         "statut": "BROUILLON",
         "organisateur": {
@@ -122,6 +124,13 @@ def test_get_brouillon_par_son_organisateur(organisateur, brouillon, categories)
             "last_name": "Alami",
             "organisation": "BDE de la FPK",
         },
+        "image_url": "",
+        "image_credit": "",
+        "niveau": "",
+        "prerequis": "",
+        "programme": [],
+        "centres_interet": [],
+        "filieres": [],
         "places_restantes": 120,
     }
 
