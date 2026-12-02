@@ -125,7 +125,13 @@ def test_champs_et_places_restantes(organisateur):
         "date_fin",
         "lieu",
         "categories",
+        "image_url",
+        "capacite",
+        "prix",
+        "is_paid",
         "places_restantes",
+        "confirmees",
+        "liste_attente",
     }
     assert element["id"] == evenement.id
     assert element["statut"] == Statut.PUBLIE

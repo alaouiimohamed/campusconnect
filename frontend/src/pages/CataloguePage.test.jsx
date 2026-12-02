@@ -62,7 +62,8 @@ describe("CataloguePage – affichage", () => {
     });
 
     expect(screen.getByRole("heading", TITLE)).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("Chargement des événements…");
+    expect(screen.getByText("Chargement des événements…")).toBeInTheDocument();
+    expect(screen.getByText("Chargement des catégories…")).toBeInTheDocument();
 
     const titre = await screen.findByRole("heading", {
       level: 2,
@@ -132,6 +133,28 @@ describe("CataloguePage – affichage", () => {
       expect(within(card).getByText("Complet")).toBeInTheDocument();
       expect(within(card).queryByText(/places? restantes?/)).not.toBeInTheDocument();
     }
+  });
+
+  it("affiche le badge Payant et le tarif sur les événements concernés", async () => {
+    setup({
+      routes: {
+        [LIST]: page([
+          evenement({ is_paid: true, prix: "50.00" }),
+          evenement({ id: 6, titre: "Atelier gratuit" }),
+        ]),
+      },
+    });
+
+    const paidTitle = await screen.findByRole("heading", {
+      level: 2,
+      name: "Atelier IA générative",
+    });
+    expect(paidTitle.closest("article")).toHaveTextContent("Payant · 50 MAD");
+    const freeTitle = screen.getByRole("heading", {
+      level: 2,
+      name: "Atelier gratuit",
+    });
+    expect(freeTitle.closest("article")).not.toHaveTextContent("Payant");
   });
 
   it("affiche « Places non limitées » sans capacité", async () => {

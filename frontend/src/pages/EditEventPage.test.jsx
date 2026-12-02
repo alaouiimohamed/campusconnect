@@ -133,9 +133,11 @@ describe("EditEventPage – envoi", () => {
     await user.type(lieu, "Amphi A, FPK");
     await user.click(screen.getByRole("button", { name: DRAFT }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Vos modifications ont été enregistrées. L'événement reste en brouillon.",
-    );
+    expect(
+      await screen.findByText(
+        "Vos modifications ont été enregistrées. L'événement reste en brouillon.",
+      ),
+    ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/organisateur");
     const [call] = patchCalls(fetchSpy);
     expect(call.headers.Authorization).toBe("Bearer access-1");
@@ -151,9 +153,11 @@ describe("EditEventPage – envoi", () => {
     await user.selectOptions(screen.getByLabelText("Catégorie *"), "Conférence");
     await user.click(screen.getByRole("button", { name: SUBMIT }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Vos modifications ont été enregistrées et l'événement a été soumis pour validation.",
-    );
+    expect(
+      await screen.findByText(
+        /Vos modifications ont été enregistrées et l'événement a été soumis pour validation/,
+      ),
+    ).toBeInTheDocument();
     expect(patchCalls(fetchSpy)[0].body).toEqual({
       categories: [1],
       statut: "EN_ATTENTE",
@@ -240,9 +244,9 @@ describe("EditEventPage – statuts", () => {
       expect(screen.queryByRole("button", { name: DRAFT })).not.toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: SUBMIT }));
 
-      expect(await screen.findByRole("status")).toHaveTextContent(
-        "l'événement a été soumis pour validation",
-      );
+      expect(
+        await screen.findByText(/l'événement a été soumis pour validation/),
+      ).toBeInTheDocument();
       expect(patchCalls(fetchSpy)[0].body).toEqual({ statut: "EN_ATTENTE" });
     },
   );

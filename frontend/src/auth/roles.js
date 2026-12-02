@@ -6,9 +6,11 @@ export const ORGANIZER_ROLES = ["ORGANISATEUR", "PROFESSEUR"];
 
 /**
  * Espace d'arrivée après la connexion, selon le rôle.
- * ORGANISATEUR et PROFESSEUR → /organisateur ; ETUDIANT (et, en attendant
- * son espace, ADMIN) → /accueil.
+ * ORGANISATEUR et PROFESSEUR → /organisateur ; ADMIN → /admin ;
+ * ETUDIANT → /accueil.
  */
 export function homePathFor(user) {
-  return ORGANIZER_ROLES.includes(user?.role) ? "/organisateur" : "/accueil";
+  if (ORGANIZER_ROLES.includes(user?.role)) return "/organisateur";
+  if (user?.role === "ADMIN") return "/admin";
+  return "/accueil";
 }

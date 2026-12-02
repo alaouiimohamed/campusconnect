@@ -49,7 +49,17 @@ export default function AuthProvider({ children }) {
     setState({ status: "anonymous", user: null });
   }, []);
 
-  const value = useMemo(() => ({ ...state, login, logout }), [state, login, logout]);
+  /** Met à jour l'utilisateur connecté (profil modifié, quiz complété…). */
+  const updateUser = useCallback((changes) => {
+    setState((current) =>
+      current.user ? { ...current, user: { ...current.user, ...changes } } : current,
+    );
+  }, []);
+
+  const value = useMemo(
+    () => ({ ...state, login, logout, updateUser }),
+    [state, login, logout, updateUser],
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

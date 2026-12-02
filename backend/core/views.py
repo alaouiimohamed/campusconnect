@@ -1,7 +1,9 @@
 import logging
+from datetime import date
 
 from django.db import DatabaseError, connection, transaction
-from django.db.models import Count, Q
+from django.db.models import Count, F, Q
+from django.utils import timezone
 from django.utils.dateparse import parse_date
 from rest_framework import generics, status
 from rest_framework.exceptions import NotFound, ValidationError
@@ -13,26 +15,43 @@ from rest_framework.views import APIView
 from accounts.models import User
 
 from .inscriptions import annuler, inscrire, places_restantes
-from .models import Categorie, Evenement, Inscription, Organisateur
+from .models import (
+    Categorie,
+    CentreInteret,
+    Evenement,
+    Favori,
+    Filiere,
+    Inscription,
+    Organisateur,
+    Paiement,
+    Preferences,
+)
+from .notifications import notifier_evenement_publie
 from .permissions import (
     EstAdministrateur,
     EstAdministrateurValidation,
     EstEtudiant,
     EstEtudiantMesInscriptions,
+    EstEtudiantPreferences,
     EstOrganisateurMesEvenements,
     EstOrganisateurOuProfesseur,
     EstOrganisateurProprietaire,
 )
+from .recommandations import recommander
 from .serializers import (
     STATUTS_CATALOGUE,
+    CategorieResumeSerializer,
     CategorieSerializer,
+    CentreInteretSerializer,
     EvenementCreateSerializer,
     EvenementListSerializer,
     EvenementUpdateSerializer,
     EvenementValidationSerializer,
+    FiliereSerializer,
     InscriptionSerializer,
     MesEvenementSerializer,
     MesInscriptionSerializer,
+    PreferencesSerializer,
 )
 from .statuts import STATUTS_A_REVALIDER, STATUTS_PUBLICS
 
@@ -84,7 +103,12 @@ class EvenementListCreateView(generics.ListCreateAPIView):
     - Par défaut : PUBLIE, COMPLET, EN_COURS.
     - Avec ?passes=1 : uniquement TERMINE.
     - BROUILLON, EN_ATTENTE et ANNULE ne sont jamais retournés.
-    Filtres : ?categorie=<id>, ?recherche=<texte> (ou ?q=<texte>), ?passes=1.
+    Filtres : ?categorie=<id>, ?recherche=<texte> (ou ?q=<texte> ; titre,
+    description et lieu), ?passes=1, ?centre=<slug> (centre d'intérêt),
+    ?lieu=<texte>, ?date=AAAA-MM-JJ, ?date_debut=AAAA-MM-JJ et
+    ?date_fin=AAAA-MM-JJ (400 si la date est invalide), ?du=AAAA-MM-JJ et
+    ?au=AAAA-MM-JJ (jour de début, bornes incluses ; liste vide si la date
+    est invalide), ?disponibles=1 (places restantes).
 
     POST : création d'un événement, réservée aux rôles ORGANISATEUR et
     PROFESSEUR (401 sans jeton, 403 sinon).
@@ -116,7 +140,15 @@ class EvenementListCreateView(generics.ListCreateAPIView):
                     "inscriptions",
                     filter=Q(inscriptions__statut=Inscription.Statut.CONFIRMEE),
                     distinct=True,
-                )
+                ),
+                nb_paiements_en_attente=Count(
+                    "paiements",
+                    filter=Q(
+                        paiements__statut=Paiement.Statut.EN_ATTENTE,
+                        paiements__expire_le__gt=timezone.now(),
+                    ),
+                    distinct=True,
+                ),
             )
             .order_by("date_debut", "id")
         )
@@ -159,7 +191,32 @@ class EvenementListCreateView(generics.ListCreateAPIView):
                 | Q(lieu__icontains=recherche)
             )
 
-        return queryset
+        centre = (params.get("centre") or "").strip()
+        if centre:
+            queryset = queryset.filter(centres_interet__slug=centre).distinct()
+
+        for param, lookup in (
+            ("du", "date_debut__date__gte"),
+            ("au", "date_debut__date__lte"),
+        ):
+            valeur = (params.get(param) or "").strip()
+            if valeur:
+                try:
+                    jour = date.fromisoformat(valeur)
+                except ValueError:
+                    return queryset.none()
+                queryset = queryset.filter(**{lookup: jour})
+
+        if (params.get("disponibles") or "").strip().lower() in ("1", "true", "oui"):
+            queryset = queryset.filter(
+                Q(capacite__isnull=True)
+                | Q(
+                    capacite__gt=F("nb_inscrits_confirmes")
+                    + F("nb_paiements_en_attente")
+                )
+            )
+
+        return queryset.prefetch_related("centres_interet")
 
     def perform_create(self, serializer):
         with transaction.atomic():
@@ -303,7 +360,15 @@ class MesInscriptionsView(generics.ListAPIView):
                         evenement__inscriptions__statut=Inscription.Statut.CONFIRMEE
                     ),
                     distinct=True,
-                )
+                ),
+                nb_paiements_en_attente=Count(
+                    "evenement__paiements",
+                    filter=Q(
+                        evenement__paiements__statut=Paiement.Statut.EN_ATTENTE,
+                        evenement__paiements__expire_le__gt=timezone.now(),
+                    ),
+                    distinct=True,
+                ),
             )
             .order_by("-date_inscription", "-id")
         )
@@ -330,7 +395,20 @@ class MesEvenementsView(generics.ListAPIView):
                     "inscriptions",
                     filter=Q(inscriptions__statut=Inscription.Statut.CONFIRMEE),
                     distinct=True,
-                )
+                ),
+                en_attente=Count(
+                    "inscriptions",
+                    filter=Q(inscriptions__statut=Inscription.Statut.LISTE_ATTENTE),
+                    distinct=True,
+                ),
+                nb_paiements_en_attente=Count(
+                    "paiements",
+                    filter=Q(
+                        paiements__statut=Paiement.Statut.EN_ATTENTE,
+                        paiements__expire_le__gt=timezone.now(),
+                    ),
+                    distinct=True,
+                ),
             )
             .order_by("date_debut", "id")
         )
@@ -430,7 +508,169 @@ class EvenementValidationView(APIView):
                 evenement.motif_refus = serializer.validated_data["motif_refus"]
 
             evenement.save(update_fields=["statut", "motif_refus"])
+            if decision == EvenementValidationSerializer.ACTION_VALIDER:
+                notifier_evenement_publie(evenement)
 
         data = EvenementCreateSerializer(evenement).data
         data["motif_refus"] = evenement.motif_refus
         return Response(data, status=status.HTTP_200_OK)
+
+
+# ==========================================
+# Quiz de première connexion, préférences, recommandations, favoris
+# ==========================================
+class ReferentielView(APIView):
+    """GET /api/referentiel/ : listes de choix du quiz et du profil (public).
+
+    Filières, niveaux d'études, types d'événements (catégories) et centres
+    d'intérêt.
+    """
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        return Response(
+            {
+                "filieres": FiliereSerializer(Filiere.objects.all(), many=True).data,
+                "niveaux": [
+                    {"code": code, "libelle": libelle}
+                    for code, libelle in Preferences.Niveau.choices
+                ],
+                "categories": CategorieResumeSerializer(
+                    Categorie.objects.all(), many=True
+                ).data,
+                "centres_interet": CentreInteretSerializer(
+                    CentreInteret.objects.all(), many=True
+                ).data,
+            }
+        )
+
+
+def preferences_de(user):
+    preferences, _ = Preferences.objects.get_or_create(user=user)
+    return preferences
+
+
+class PreferencesView(generics.RetrieveUpdateAPIView):
+    """GET, PUT et PATCH /api/preferences/ : préférences de l'étudiant connecté.
+
+    Réservé au rôle ETUDIANT (401 sans jeton, 403 sinon). Les préférences
+    sont créées vides à la première lecture ; un enregistrement (PUT ou
+    PATCH) marque le quiz comme complété (statut_quiz=COMPLETE).
+    """
+
+    serializer_class = PreferencesSerializer
+    permission_classes = [IsAuthenticated, EstEtudiantPreferences]
+
+    def get_object(self):
+        return preferences_de(self.request.user)
+
+
+class PreferencesPasserView(APIView):
+    """POST /api/preferences/passer/ : l'étudiant passe le quiz pour l'instant.
+
+    statut_quiz passe de A_FAIRE à PASSE (un quiz déjà complété le reste) :
+    le quiz n'est plus proposé à la connexion, il reste accessible depuis
+    le profil.
+    """
+
+    permission_classes = [IsAuthenticated, EstEtudiantPreferences]
+
+    def post(self, request):
+        preferences = preferences_de(request.user)
+        if preferences.statut_quiz == Preferences.StatutQuiz.A_FAIRE:
+            preferences.statut_quiz = Preferences.StatutQuiz.PASSE
+            preferences.save(update_fields=["statut_quiz", "date_maj"])
+        return Response(PreferencesSerializer(preferences).data)
+
+
+class RecommandationsView(APIView):
+    """GET /api/evenements/recommandes/?limite=6 : événements recommandés.
+
+    Réservé au rôle ETUDIANT. Événements à venir ouverts aux inscriptions,
+    hors ceux où l'étudiant est déjà inscrit, classés selon ses préférences
+    (voir core.recommandations). Chaque élément du catalogue porte en plus
+    `raison` (texte court ou null). Liste non paginée, 1 à 24 éléments.
+    """
+
+    permission_classes = [IsAuthenticated, EstEtudiantPreferences]
+
+    def get(self, request):
+        try:
+            limite = int(request.query_params.get("limite", 6))
+        except ValueError:
+            limite = 6
+        limite = min(max(limite, 1), 24)
+        resultats = []
+        for recommandation in recommander(request.user, limite):
+            data = EvenementListSerializer(recommandation.evenement).data
+            data["raison"] = recommandation.raison
+            resultats.append(data)
+        return Response(resultats)
+
+
+class FavoriListView(generics.ListAPIView):
+    """GET /api/favoris/ : événements favoris de l'utilisateur connecté.
+
+    Du plus récemment ajouté au plus ancien ; seuls les événements visibles
+    publiquement sont renvoyés. Liste non paginée.
+    """
+
+    serializer_class = EvenementListSerializer
+    permission_classes = [IsAuthenticated]
+    pagination_class = None
+
+    def get_queryset(self):
+        return (
+            Evenement.objects.filter(
+                favoris__user=self.request.user, statut__in=STATUTS_PUBLICS
+            )
+            .select_related("organisateur__user")
+            .prefetch_related("categories", "centres_interet")
+            .annotate(
+                nb_inscrits_confirmes=Count(
+                    "inscriptions",
+                    filter=Q(inscriptions__statut=Inscription.Statut.CONFIRMEE),
+                    distinct=True,
+                ),
+                nb_paiements_en_attente=Count(
+                    "paiements",
+                    filter=Q(
+                        paiements__statut=Paiement.Statut.EN_ATTENTE,
+                        paiements__expire_le__gt=timezone.now(),
+                    ),
+                    distinct=True,
+                ),
+            )
+            .order_by("-favoris__date_creation", "id")
+        )
+
+
+class FavoriView(APIView):
+    """POST et DELETE /api/evenements/<id>/favori/ : ajouter ou retirer un favori.
+
+    Tout utilisateur connecté (401 sans jeton). POST : 201 (ajouté) ou 200
+    (déjà favori) ; DELETE : 204, même si l'événement n'était pas favori.
+    404 si l'événement n'existe pas ou n'est pas public.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def _evenement(self, pk):
+        evenement = Evenement.objects.filter(pk=pk, statut__in=STATUTS_PUBLICS).first()
+        if evenement is None:
+            raise NotFound(EVENEMENT_INTROUVABLE)
+        return evenement
+
+    def post(self, request, pk):
+        evenement = self._evenement(pk)
+        _, cree = Favori.objects.get_or_create(user=request.user, evenement=evenement)
+        return Response(
+            {"evenement": evenement.pk, "favori": True},
+            status=status.HTTP_201_CREATED if cree else status.HTTP_200_OK,
+        )
+
+    def delete(self, request, pk):
+        evenement = self._evenement(pk)
+        Favori.objects.filter(user=request.user, evenement=evenement).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

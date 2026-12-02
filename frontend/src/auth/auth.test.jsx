@@ -40,10 +40,21 @@ function restoreOk(user) {
       body: { access: "access-new", refresh: "refresh-new" },
     },
     "GET /api/auth/me/": { status: 200, body: user },
+    "GET /api/notifications/unread-count/": {
+      status: 200,
+      body: { unread_count: 0 },
+    },
   };
 }
 
 const LOGIN_TITLE = { level: 1, name: "Connexion" };
+const ADMIN = {
+  id: 4,
+  first_name: "Admin",
+  last_name: "Synapse",
+  email: "admin@example.com",
+  role: "ADMIN",
+};
 
 describe("Routes protégées", () => {
   it("/accueil sans connexion redirige vers /connexion", async () => {
@@ -97,6 +108,17 @@ describe("Routes protégées", () => {
 
     expect(await screen.findByText("Bonjour Youssef")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/organisateur");
+  });
+
+  it("un administrateur connecté reste sur la connexion organisateur", async () => {
+    storeSession();
+    mockApi(restoreOk(ADMIN));
+    const { router } = renderApp("/organisateur/connexion");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Cette page est réservée aux organisateurs et professeurs.",
+    );
+    expect(router.state.location.pathname).toBe("/organisateur/connexion");
   });
 });
 

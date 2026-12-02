@@ -1,3 +1,6 @@
 dist
 coverage
 package-lock.json
+# Animations Lottie exportées (données générées, minifiées)
+Synapse preloader animation.json
+Kingfisher logo Lottie JSON animation.json

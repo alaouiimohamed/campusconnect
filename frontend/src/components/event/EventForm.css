@@ -300,3 +300,26 @@ a.event-form__button {
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
 }
+
+/* Détails pratiques facultatifs (niveau, prérequis), selon la catégorie */
+.event-form__details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background-color: #fdf8f2;
+}
+
+.event-form__details-title {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+.event-form__optional {
+  color: var(--color-text-muted);
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+}

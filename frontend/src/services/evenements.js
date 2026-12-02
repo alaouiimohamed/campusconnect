@@ -11,15 +11,35 @@ export const CATALOGUE_PAGE_SIZE = 12;
 
 /**
  * Catalogue public des événements (US04) : GET /api/evenements/, sans jeton.
- * `categorie` (id), `recherche` (titre ou lieu) et `page` sont facultatifs.
+ * Tous les filtres sont facultatifs : `categorie` (id), `recherche` (titre
+ * ou lieu), `centre` (slug d'un centre d'intérêt), `du` et `au` (jours
+ * AAAA-MM-JJ), `disponibles` (places restantes), `page` et `pageSize`.
  * Renvoie { count, next, previous, results } (voir docs/api.md).
  */
-export function getCatalogue({ categorie, recherche, page } = {}, options) {
-  const params = new URLSearchParams({ page_size: String(CATALOGUE_PAGE_SIZE) });
+export function getCatalogue(
+  { categorie, recherche, centre, du, au, disponibles, page, pageSize } = {},
+  options,
+) {
+  const params = new URLSearchParams({
+    page_size: String(pageSize ?? CATALOGUE_PAGE_SIZE),
+  });
   if (categorie) params.set("categorie", categorie);
   if (recherche) params.set("recherche", recherche);
+  if (centre) params.set("centre", centre);
+  if (du) params.set("du", du);
+  if (au) params.set("au", au);
+  if (disponibles) params.set("disponibles", "1");
   if (page && page > 1) params.set("page", String(page));
   return apiRequest(`/api/evenements/?${params}`, options);
+}
+
+/**
+ * Événements recommandés à l'étudiant connecté :
+ * GET /api/evenements/recommandes/?limite=N. Chaque événement porte
+ * `raison` (texte court, ou null).
+ */
+export function getRecommandations(limite = 6, options) {
+  return authRequest(`/api/evenements/recommandes/?limite=${limite}`, options);
 }
 
 /** Détail public d'un événement (US05) : GET /api/evenements/<id>/, sans jeton. */

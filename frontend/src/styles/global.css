@@ -34,3 +34,179 @@ h3 {
   font-family: var(--font-family-heading);
   font-weight: var(--font-weight-semibold);
 }
+
+/* Texte lu par les lecteurs d'écran, invisible à l'écran */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Page complète : barre, contenu, pied de page en bas */
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.page > main {
+  flex: 1;
+}
+
+/* Titre de section des pages (« Événements à venir »…) */
+.section-title {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.2;
+}
+
+/* Pastilles : sable (catégorie), teal (statut), noir, douce */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.chip .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.chip--sand {
+  background-color: var(--color-accent);
+  color: var(--color-dark);
+}
+
+.chip--teal {
+  background-color: var(--color-primary);
+  color: var(--color-on-action);
+}
+
+.chip--dark {
+  background-color: var(--color-dark);
+  color: var(--color-surface);
+}
+
+.chip--soft {
+  background-color: #f6e4d2;
+  color: var(--color-dark);
+}
+
+.chip--white {
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-dark);
+}
+
+/* Bloc de chargement animé (squelette) */
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.skeleton {
+  border-radius: var(--radius-card);
+  background-color: var(--color-border);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.brand-preloader {
+  position: relative;
+  display: grid;
+  min-height: 10rem;
+  place-items: center;
+}
+
+.brand-preloader__animation {
+  position: relative;
+  z-index: 1;
+  width: 7rem;
+  aspect-ratio: 1;
+}
+
+.brand-preloader--inline {
+  min-height: 3rem;
+  place-items: center start;
+}
+
+.brand-preloader--inline .brand-preloader__animation {
+  width: 2.5rem;
+}
+
+.brand-preloader--page {
+  isolation: isolate;
+  min-height: clamp(32rem, 68vh, 52rem);
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background-color: var(--color-bg);
+}
+
+.brand-preloader--page::before {
+  position: absolute;
+  width: min(58vw, 35rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background-color: var(--color-accent);
+  content: "";
+  opacity: 0.3;
+  filter: blur(1rem);
+}
+
+.brand-preloader--page .brand-preloader__animation {
+  width: min(78vw, 30rem);
+}
+
+.page-motion {
+  animation: page-enter 280ms ease-out both;
+}
+
+.motion-reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 420ms ease var(--motion-delay, 0ms),
+    transform 420ms ease var(--motion-delay, 0ms);
+}
+
+.motion-reveal--visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-motion {
+    animation: none;
+  }
+
+  .brand-preloader__animation {
+    animation: none;
+  }
+
+  .motion-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .skeleton {
+    animation: none;
+  }
+}
