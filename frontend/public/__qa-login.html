@@ -1,0 +1,5 @@
+<!doctype html><script>
+const p = new URLSearchParams(location.search);
+localStorage.setItem("synapse.refreshToken", p.get("t"));
+location.replace(p.get("to"));
+</script>
