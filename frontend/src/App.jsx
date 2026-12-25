@@ -33,6 +33,8 @@ import QuizPage from "./pages/QuizPage";
 import RegisterPage from "./pages/RegisterPage";
 import SpacePage from "./pages/SpacePage";
 import StudentHomePage from "./pages/StudentHomePage";
+import VerifyEmailPage from "./pages/VerifyEmailPage";
+
 
 const SplashCursor = lazy(() => import("./components/layout/SplashCursor"));
 
@@ -84,6 +86,7 @@ export default function App() {
               <Route path="/communaute/c/:slug" element={<CommunityPage />} />
               <Route path="/communaute/publications/:id" element={<PostPage />} />
               <Route path="/inscription" element={<RegisterPage />} />
+              <Route path="/verifier-email/:uid/:token" element={<VerifyEmailPage />} />
               <Route
                 path="/organisateur/inscription"
                 element={<OrganizerRegisterPage />}

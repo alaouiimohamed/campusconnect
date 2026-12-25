@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
-import { RETURN_PARAM, withReturn } from "../../auth/returnPath";
+import { Link } from "react-router";
 import { register } from "../../services/auth";
 import FormField from "../form/FormField";
 import {
@@ -32,7 +31,7 @@ const SPACES = {
     title: "Créer un compte",
     subtitle: "Rejoignez la communauté universitaire et profitez de tous les services.",
     emailPlaceholder: "prenom.nom@usms.ac.ma",
-    note: "Un court quiz vous sera proposé à votre première connexion.",
+    note: "Un e-mail de confirmation vous sera envoyé pour activer votre compte.",
     submit: "Créer mon compte",
   },
   organisateur: {
@@ -62,23 +61,18 @@ function messageForError(error) {
 
 /**
  * Carte de création de compte (US01).
- * `space` : "etudiant" (envoie role=ETUDIANT) ou "organisateur"
- * (envoie role=ORGANISATEUR et l'organisation).
- * Après un 201, redirige aussitôt vers /connexion avec l'état
- * { accountCreated: true } : la page Connexion affiche alors le bandeau
- * « Votre compte a été créé… ».
+ * Après un 201, affiche un message demandant de vérifier la boîte e-mail
+ * pour activer le compte avant de se connecter.
  */
 export default function RegisterForm({ space = "etudiant" }) {
   const config = SPACES[space];
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
   const formRef = useRef(null);
   const [values, setValues] = useState(() =>
     Object.fromEntries(config.fields.map((name) => [name, ""])),
   );
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState("");
-  const [status, setStatus] = useState("idle"); // idle | submitting
+  const [status, setStatus] = useState("idle"); // idle | submitting | success
 
   function focusFirstError(fieldErrors) {
     const first = config.fields.find((name) => fieldErrors[name]);
@@ -119,12 +113,8 @@ export default function RegisterForm({ space = "etudiant" }) {
         role: config.role,
         ...("organisation" in values && { organisation: values.organisation.trim() }),
       });
-      // Le retour (?retour=, par exemple l'événement choisi) suit jusqu'à la
-      // connexion, puis au quiz de première connexion.
-      navigate(withReturn("/connexion", searchParams.get(RETURN_PARAM)), {
-        replace: true,
-        state: { accountCreated: true },
-      });
+      setStatus("success");
+      setFormError("");
     } catch (error) {
       setStatus("idle");
       if (error?.status === 400) {
@@ -145,6 +135,36 @@ export default function RegisterForm({ space = "etudiant" }) {
     onChange: handleChange,
     error: errors[name],
   });
+
+  if (status === "success") {
+    return (
+      <section className="register-card" aria-labelledby="register-title">
+        <header className="register-card__header">
+          <span className="register-card__badge" aria-hidden="true">
+            <MailIcon />
+          </span>
+          <div>
+            <h1 id="register-title" className="register-card__title">
+              Vérifiez votre boîte e-mail
+            </h1>
+            <p className="register-card__subtitle">
+              Un lien de confirmation vient d&apos;être envoyé à{" "}
+              <strong>{values.email.trim()}</strong>. Cliquez sur ce lien pour
+              activer votre compte avant de vous connecter.
+            </p>
+          </div>
+        </header>
+        <Link
+          to="/connexion"
+          className="register-card__submit"
+          style={{ textDecoration: "none", justifyContent: "center" }}
+        >
+          <span>Aller à la connexion</span>
+          <ArrowRightIcon />
+        </Link>
+      </section>
+    );
+  }
 
   return (
     <section className="register-card" aria-labelledby="register-title">
