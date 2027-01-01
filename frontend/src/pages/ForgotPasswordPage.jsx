@@ -31,20 +31,32 @@ export default function ForgotPasswordPage() {
   return (
     <div className="page">
       <SiteHeader />
-      <main style={{ maxWidth: 460, margin: "4rem auto", padding: "2rem", background: "#fff", borderRadius: 16, border: "1px solid #e8e4dc" }}>
+      <main
+        style={{
+          maxWidth: 460,
+          margin: "4rem auto",
+          padding: "2rem",
+          background: "#fff",
+          borderRadius: 16,
+          border: "1px solid #e8e4dc",
+        }}
+      >
         <h1 style={{ marginTop: 0 }}>Mot de passe oublié</h1>
         {sent ? (
           <>
             <p>
-              Si un compte correspond à <strong>{email}</strong>, vous allez recevoir un e-mail
-              avec un lien pour réinitialiser votre mot de passe.
+              Si un compte correspond à <strong>{email}</strong>, vous allez recevoir un
+              e-mail avec un lien pour réinitialiser votre mot de passe.
             </p>
             <Link to="/connexion" style={{ color: "#14635F", fontWeight: 500 }}>
               Retour à la connexion
             </Link>
           </>
         ) : (
-          <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+          <form
+            onSubmit={handleSubmit}
+            style={{ display: "flex", flexDirection: "column", gap: "1rem" }}
+          >
             <p style={{ margin: 0, color: "#555e5c" }}>
               Entrez votre adresse e-mail pour recevoir un lien de réinitialisation.
             </p>
@@ -56,17 +68,32 @@ export default function ForgotPasswordPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="prenom.nom@exemple.com"
-              style={{ padding: "0.65rem 0.85rem", borderRadius: 8, border: "1px solid #d1d5db" }}
+              style={{
+                padding: "0.65rem 0.85rem",
+                borderRadius: 8,
+                border: "1px solid #d1d5db",
+              }}
             />
             {error && <p style={{ color: "#b91c1c", margin: 0 }}>{error}</p>}
             <button
               type="submit"
               disabled={loading}
-              style={{ padding: "0.7rem", borderRadius: 8, border: "none", background: "#14635F", color: "#fff", fontWeight: 600, cursor: "pointer" }}
+              style={{
+                padding: "0.7rem",
+                borderRadius: 8,
+                border: "none",
+                background: "#14635F",
+                color: "#fff",
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
             >
               {loading ? "Envoi…" : "Envoyer le lien"}
             </button>
-            <Link to="/connexion" style={{ color: "#14635F", fontSize: "0.9rem", textAlign: "center" }}>
+            <Link
+              to="/connexion"
+              style={{ color: "#14635F", fontSize: "0.9rem", textAlign: "center" }}
+            >
               Retour à la connexion
             </Link>
           </form>

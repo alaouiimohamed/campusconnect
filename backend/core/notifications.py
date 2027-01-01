@@ -1,9 +1,10 @@
-"""In-app notifications for newly published, preference-matched events and day-before reminders."""
-from django.conf import settings
-from django.core.mail import send_mail
+"""In-app notifications for newly published, preference-matched events
+and day-before reminders."""
 
 from datetime import timedelta
 
+from django.conf import settings
+from django.core.mail import send_mail
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -154,6 +155,7 @@ def notifier_rappels_veille():
             emails_envoyes += 1
 
     return notifs_creees, emails_envoyes
+
 
 class NotificationPagination(PageNumberPagination):
     page_size = 20

@@ -139,7 +139,11 @@ export default function NotificationsPage() {
         </header>
 
         {data && allItems.length > 0 && (
-          <div className="notifications-filters" role="tablist" aria-label="Filtrer les notifications">
+          <div
+            className="notifications-filters"
+            role="tablist"
+            aria-label="Filtrer les notifications"
+          >
             {filters.map((item) => (
               <button
                 key={item.key}
@@ -299,7 +303,8 @@ export default function NotificationsPage() {
                                 ? "Mise à jour…"
                                 : "Marquer comme lu"}
                               <span className="visually-hidden">
-                                : {notification.evenement?.titre ?? notification.message}
+                                :{" "}
+                                {notification.evenement?.titre ?? notification.message}
                               </span>
                             </button>
                           )}

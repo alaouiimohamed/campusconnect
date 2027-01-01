@@ -20,11 +20,14 @@ export default function ResetPasswordPage() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch("http://localhost:8000/api/auth/password-reset/confirm/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ uid, token, password }),
-      });
+      const res = await fetch(
+        "http://localhost:8000/api/auth/password-reset/confirm/",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ uid, token, password }),
+        },
+      );
       const data = await res.json();
       if (!res.ok) {
         setError(data.detail || "Lien invalide ou expiré.");
@@ -41,7 +44,16 @@ export default function ResetPasswordPage() {
   return (
     <div className="page">
       <SiteHeader />
-      <main style={{ maxWidth: 460, margin: "4rem auto", padding: "2rem", background: "#fff", borderRadius: 16, border: "1px solid #e8e4dc" }}>
+      <main
+        style={{
+          maxWidth: 460,
+          margin: "4rem auto",
+          padding: "2rem",
+          background: "#fff",
+          borderRadius: 16,
+          border: "1px solid #e8e4dc",
+        }}
+      >
         <h1 style={{ marginTop: 0 }}>Nouveau mot de passe</h1>
         {done ? (
           <>
@@ -51,7 +63,10 @@ export default function ResetPasswordPage() {
             </Link>
           </>
         ) : (
-          <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+          <form
+            onSubmit={handleSubmit}
+            style={{ display: "flex", flexDirection: "column", gap: "1rem" }}
+          >
             <label htmlFor="new-password">Nouveau mot de passe</label>
             <input
               id="new-password"
@@ -60,7 +75,11 @@ export default function ResetPasswordPage() {
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              style={{ padding: "0.65rem 0.85rem", borderRadius: 8, border: "1px solid #d1d5db" }}
+              style={{
+                padding: "0.65rem 0.85rem",
+                borderRadius: 8,
+                border: "1px solid #d1d5db",
+              }}
             />
             <label htmlFor="confirm-password">Confirmer le mot de passe</label>
             <input
@@ -70,13 +89,25 @@ export default function ResetPasswordPage() {
               minLength={8}
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
-              style={{ padding: "0.65rem 0.85rem", borderRadius: 8, border: "1px solid #d1d5db" }}
+              style={{
+                padding: "0.65rem 0.85rem",
+                borderRadius: 8,
+                border: "1px solid #d1d5db",
+              }}
             />
             {error && <p style={{ color: "#b91c1c", margin: 0 }}>{error}</p>}
             <button
               type="submit"
               disabled={loading}
-              style={{ padding: "0.7rem", borderRadius: 8, border: "none", background: "#14635F", color: "#fff", fontWeight: 600, cursor: "pointer" }}
+              style={{
+                padding: "0.7rem",
+                borderRadius: 8,
+                border: "none",
+                background: "#14635F",
+                color: "#fff",
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
             >
               {loading ? "Mise à jour…" : "Réinitialiser"}
             </button>

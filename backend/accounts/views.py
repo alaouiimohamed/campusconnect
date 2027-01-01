@@ -162,7 +162,8 @@ class MeView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(UserSerializer(request.user).data)
-    
+
+
 def envoyer_email_reinitialisation(user):
     uid = urlsafe_base64_encode(force_bytes(user.pk))
     token = default_token_generator.make_token(user)
@@ -175,7 +176,8 @@ def envoyer_email_reinitialisation(user):
         "Vous avez demandé la réinitialisation de votre mot de passe sur Synapse.\n"
         "Cliquez sur le lien ci-dessous pour en choisir un nouveau :\n\n"
         f"{lien}\n\n"
-        "Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet e-mail."
+        "Si vous n'êtes pas à l'origine de cette demande, "
+        "ignorez simplement cet e-mail."
     )
     send_mail(
         sujet,

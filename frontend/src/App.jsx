@@ -78,8 +78,11 @@ export default function App() {
           </Suspense>
           <PageMotion>
             <Routes>
-            <Route path="/mot-de-passe-oublie" element={<ForgotPasswordPage />} />
-            <Route path="/reinitialiser-mot-de-passe/:uid/:token" element={<ResetPasswordPage />} />
+              <Route path="/mot-de-passe-oublie" element={<ForgotPasswordPage />} />
+              <Route
+                path="/reinitialiser-mot-de-passe/:uid/:token"
+                element={<ResetPasswordPage />}
+              />
               <Route path="/" element={<HomePage />} />
               <Route path="/evenements" element={<CataloguePage />} />
               <Route path="/evenements/:id" element={<EventDetailPage />} />

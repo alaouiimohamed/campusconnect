@@ -10,6 +10,7 @@ class Command(BaseCommand):
         nb_notifs, nb_emails = notifier_rappels_veille()
         self.stdout.write(
             self.style.SUCCESS(
-                f"{nb_notifs} notification(s) et {nb_emails} e-mail(s) de rappel envoyé(s)."
+                f"{nb_notifs} notification(s) et {nb_emails} "
+                "e-mail(s) de rappel envoyé(s)."
             )
         )
