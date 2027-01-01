@@ -47,7 +47,6 @@ function messageForError(error) {
  * puis redirection vers l'espace du rôle (/accueil ou /organisateur), ou
  * vers la page indiquée par ?retour= (chemin interne uniquement). Un
  * étudiant qui n'a pas encore répondu au quiz y passe d'abord (/bienvenue).
- * « Mot de passe oublié ? » fera l'objet d'une tâche séparée.
  */
 export default function LoginForm({ space = "etudiant" }) {
   const { login, logout, status, user: authenticatedUser } = useAuth();
@@ -174,17 +173,6 @@ export default function LoginForm({ space = "etudiant" }) {
             Mot de passe oublié ?
           </Link>
         </div>
-        <FormField
-          {...fieldProps("password")}
-          label="Mot de passe"
-          type="password"
-          icon={LockIcon}
-          placeholder="Entrez votre mot de passe"
-          autoComplete="current-password"
-          revealable
-          revealLabel="le mot de passe"
-          required
-        />
 
         {(formError || organizerRoleMismatch) && (
           <p className="register-card__alert" role="alert">
