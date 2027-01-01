@@ -162,3 +162,90 @@ class MeView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(UserSerializer(request.user).data)
+    
+def envoyer_email_reinitialisation(user):
+    uid = urlsafe_base64_encode(force_bytes(user.pk))
+    token = default_token_generator.make_token(user)
+    lien = f"{settings.FRONTEND_URL}/reinitialiser-mot-de-passe/{uid}/{token}"
+
+    sujet = "Réinitialisation de votre mot de passe · Synapse"
+    prenom = getattr(user, "first_name", "") or user.email
+    message = (
+        f"Bonjour {prenom},\n\n"
+        "Vous avez demandé la réinitialisation de votre mot de passe sur Synapse.\n"
+        "Cliquez sur le lien ci-dessous pour en choisir un nouveau :\n\n"
+        f"{lien}\n\n"
+        "Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet e-mail."
+    )
+    send_mail(
+        sujet,
+        message,
+        settings.DEFAULT_FROM_EMAIL,
+        [user.email],
+        fail_silently=False,
+    )
+
+
+class PasswordResetRequestView(APIView):
+    """POST /api/auth/password-reset/ : envoie un lien de réinitialisation."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        email = (request.data.get("email") or "").strip().lower()
+        user = User.objects.filter(email__iexact=email, is_active=True).first()
+
+        # Par sécurité, on renvoie toujours un succès même si le compte n'existe pas
+        if user:
+            envoyer_email_reinitialisation(user)
+
+        return Response(
+            {
+                "detail": (
+                    "Si un compte correspond à cette adresse e-mail, "
+                    "un lien de réinitialisation a été envoyé."
+                )
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class PasswordResetConfirmView(APIView):
+    """POST /api/auth/password-reset/confirm/ : met à jour le mot de passe."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        uidb64 = request.data.get("uid", "")
+        token = request.data.get("token", "")
+        password = request.data.get("password", "")
+
+        if len(password) < 8:
+            return Response(
+                {"detail": "Le mot de passe doit contenir au moins 8 caractères."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            uid = force_str(urlsafe_base64_decode(uidb64))
+            user = User.objects.get(pk=uid, is_active=True)
+        except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+            return Response(
+                {"detail": "Lien de réinitialisation invalide ou expiré."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not default_token_generator.check_token(user, token):
+            return Response(
+                {"detail": "Lien de réinitialisation invalide ou expiré."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user.set_password(password)
+        user.save(update_fields=["password"])
+        return Response(
+            {"detail": "Votre mot de passe a été modifié avec succès."},
+            status=status.HTTP_200_OK,
+        )
