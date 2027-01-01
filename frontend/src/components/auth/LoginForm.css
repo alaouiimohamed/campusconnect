@@ -20,3 +20,8 @@
   outline: var(--focus-ring-width) solid var(--color-action);
   outline-offset: var(--focus-ring-offset);
 }
+.login-card__forgot {
+  text-align: right;
+  margin-top: -0.5rem;
+  font-size: 0.875rem;
+}

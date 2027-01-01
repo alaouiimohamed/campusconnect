@@ -110,7 +110,10 @@ describe("LoginPage – affichage", () => {
       "href",
       "/inscription",
     );
-    expect(screen.queryByText(/Mot de passe oublié/)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Mot de passe oublié/i })).toHaveAttribute(
+      "href",
+      "/mot-de-passe-oublie",
+    );
   });
 });
 

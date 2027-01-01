@@ -1,5 +1,10 @@
-"""In-app notifications for newly published, preference-matched events."""
+"""In-app notifications for newly published, preference-matched events
+and day-before reminders."""
 
+from datetime import timedelta
+
+from django.conf import settings
+from django.core.mail import send_mail
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -78,6 +83,78 @@ def notifier_evenement_publie(evenement):
         created += 1
 
     return created
+
+
+def notifier_rappels_veille():
+    """Crée une notification et/ou envoie un e-mail la veille pour chaque inscrit."""
+    demain = timezone.localdate() + timedelta(days=1)
+
+    inscriptions = (
+        Inscription.objects.filter(
+            statut__in=STATUTS_ACTIFS,
+            evenement__statut=Evenement.Statut.PUBLIE,
+            evenement__date_debut__date=demain,
+            user__is_active=True,
+            user__preferences__rappel_evenements=True,
+        )
+        .filter(
+            Q(user__preferences__notif_application=True)
+            | Q(user__preferences__notif_email=True)
+        )
+        .select_related("user", "user__preferences", "evenement")
+    )
+
+    notifs_creees = 0
+    emails_envoyes = 0
+
+    for inscription in inscriptions:
+        user = inscription.user
+        pref = user.preferences
+        evenement = inscription.evenement
+
+        # Évite les doublons si la commande est lancée plusieurs fois le même jour
+        deja_rappele = Notification.objects.filter(
+            user=user,
+            evenements=evenement,
+            message__startswith="Rappel : ",
+        ).exists()
+        if deja_rappele:
+            continue
+
+        heure = timezone.localtime(evenement.date_debut).strftime("%H:%M")
+        lieu = f" ({evenement.lieu})" if evenement.lieu else ""
+        message = f"Rappel : « {evenement.titre} » a lieu demain à {heure}{lieu}."
+
+        # 1. Notification dans l'application
+        if pref.notif_application:
+            notification = Notification.objects.create(
+                user=user,
+                message=message[:255],
+            )
+            notification.evenements.add(evenement)
+            notifs_creees += 1
+
+        # 2. Rappel par e-mail
+        if pref.notif_email and user.email:
+            nom = user.first_name or user.email
+            corps_email = (
+                f"Bonjour {nom},\n\n"
+                f"Ceci est un rappel : vous êtes inscrit(e) à l'événement "
+                f"« {evenement.titre} ».\n\n"
+                f"Date : Demain à {heure}\n"
+                f"Lieu : {evenement.lieu or 'Non précisé'}\n\n"
+                f"À très bientôt sur Synapse !\n"
+            )
+            send_mail(
+                subject=f"Rappel : {evenement.titre} a lieu demain",
+                message=corps_email,
+                from_email=getattr(settings, "DEFAULT_FROM_EMAIL", None),
+                recipient_list=[user.email],
+                fail_silently=False,
+            )
+            emails_envoyes += 1
+
+    return notifs_creees, emails_envoyes
 
 
 class NotificationPagination(PageNumberPagination):

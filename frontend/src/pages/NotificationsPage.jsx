@@ -16,9 +16,14 @@ const DATE_FORMAT = new Intl.DateTimeFormat("fr-FR", {
   timeStyle: "short",
 });
 
+function isRappel(notification) {
+  return notification.message?.toLowerCase().startsWith("rappel");
+}
+
 export default function NotificationsPage() {
   const [page, setPage] = useState(1);
   const [attempt, setAttempt] = useState(0);
+  const [filter, setFilter] = useState("all"); // "all" | "unread" | "recommended" | "reminders"
   const [state, setState] = useState({ status: "loading", page: 1, attempt: 0 });
   const [busy, setBusy] = useState(null);
   const [actionError, setActionError] = useState("");
@@ -89,15 +94,36 @@ export default function NotificationsPage() {
     state.status === "loading" || state.page !== page || state.attempt !== attempt;
   const data = state.status === "ready" && !loading ? state.data : null;
 
+  const allItems = data?.results ?? [];
+  const filteredItems = allItems.filter((item) => {
+    if (filter === "unread") return !item.lu;
+    if (filter === "reminders") return isRappel(item);
+    if (filter === "recommended") return !isRappel(item);
+    return true;
+  });
+
+  const filters = [
+    { key: "all", label: `Toutes (${data?.count ?? allItems.length})` },
+    { key: "unread", label: "Non lues" },
+    { key: "recommended", label: "Recommandés" },
+    { key: "reminders", label: "Rappels" },
+  ];
+
   return (
     <div className="page">
       <SiteHeader />
       <main className="notifications-page">
+        <nav className="notifications-breadcrumb" aria-label="Fil d'Ariane">
+          <Link to="/">Tableau de bord</Link>
+          <span aria-hidden="true">/</span>
+          <span>Notifications</span>
+        </nav>
+
         <header className="notifications-page__header">
           <div>
             <h1>Notifications</h1>
             <p className="notifications-page__lead">
-              Les nouveaux événements qui correspondent à vos préférences.
+              Les nouveaux événements et rappels qui correspondent à vos préférences.
             </p>
           </div>
           {data?.unread_count > 0 && (
@@ -111,6 +137,31 @@ export default function NotificationsPage() {
             </button>
           )}
         </header>
+
+        {data && allItems.length > 0 && (
+          <div
+            className="notifications-filters"
+            role="tablist"
+            aria-label="Filtrer les notifications"
+          >
+            {filters.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                role="tab"
+                aria-selected={filter === item.key}
+                className={
+                  filter === item.key
+                    ? "notifications-filter notifications-filter--active"
+                    : "notifications-filter"
+                }
+                onClick={() => setFilter(item.key)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {loading && (
           <div className="skeleton notifications-page__skeleton" role="status">
@@ -135,7 +186,7 @@ export default function NotificationsPage() {
           </p>
         )}
 
-        {data && data.results.length === 0 && (
+        {data && allItems.length === 0 && (
           <section className="notifications-page__empty panel">
             <span className="notifications-page__empty-icon" aria-hidden="true">
               <BellIcon />
@@ -151,65 +202,118 @@ export default function NotificationsPage() {
           </section>
         )}
 
-        {data && data.results.length > 0 && (
+        {data && allItems.length > 0 && filteredItems.length === 0 && (
+          <section className="notifications-page__empty panel">
+            <h2>Aucune notification dans cette catégorie</h2>
+            <p>Essayez un autre filtre pour afficher vos notifications.</p>
+          </section>
+        )}
+
+        {data && filteredItems.length > 0 && (
           <>
             <ul className="notifications-list">
-              {data.results.map((notification) => (
-                <li
-                  key={notification.id}
-                  className={
-                    notification.lu
-                      ? "notifications-list__item"
-                      : "notifications-list__item notifications-list__item--unread"
-                  }
-                >
-                  <article>
-                    <div className="notifications-list__content">
-                      <p className="notifications-list__label">
-                        {notification.lu ? "Événement recommandé" : "Nouveau pour vous"}
-                      </p>
-                      <p>{notification.message}</p>
-                      {notification.evenement ? (
-                        <div className="notifications-list__event">
-                          <Link to={`/evenements/${notification.evenement.id}`}>
-                            {notification.evenement.titre}
-                          </Link>
-                          {notification.evenement.date_debut && (
-                            <span>
-                              {DATE_FORMAT.format(
-                                new Date(notification.evenement.date_debut),
-                              )}
-                            </span>
-                          )}
-                          {notification.evenement.lieu && (
-                            <span>{notification.evenement.lieu}</span>
+              {filteredItems.map((notification) => {
+                const rappel = isRappel(notification);
+                return (
+                  <li
+                    key={notification.id}
+                    className={
+                      notification.lu
+                        ? "notifications-list__item"
+                        : "notifications-list__item notifications-list__item--unread"
+                    }
+                  >
+                    <article className="notification-card">
+                      <div className="notification-card__top">
+                        <div className="notification-card__badges">
+                          <span
+                            className={
+                              rappel
+                                ? "notification-badge notification-badge--reminder"
+                                : "notification-badge notification-badge--recommended"
+                            }
+                          >
+                            {rappel ? "Rappel" : "Événement recommandé"}
+                          </span>
+                          {!notification.lu && (
+                            <span
+                              className="notification-unread-dot"
+                              title="Non lue"
+                              aria-label="Non lue"
+                            />
                           )}
                         </div>
-                      ) : (
-                        <p className="notifications-list__unavailable">
-                          Cet événement n'est plus disponible.
-                        </p>
-                      )}
-                      <time dateTime={notification.date_creation}>
-                        {DATE_FORMAT.format(new Date(notification.date_creation))}
-                      </time>
-                    </div>
-                    {!notification.lu && (
-                      <button
-                        type="button"
-                        className="notifications-page__button"
-                        onClick={() => markAsRead(notification)}
-                        disabled={busy !== null}
-                      >
-                        {busy === notification.id ? "Mise à jour…" : "Marquer comme lu"}
-                        <span className="visually-hidden">
-                          : {notification.evenement?.titre ?? notification.message}
-                        </span>
-                      </button>
-                    )}
-                  </article>
-                </li>
-              ))}
+                        <time
+                          className="notification-card__time"
+                          dateTime={notification.date_creation}
+                        >
+                          {DATE_FORMAT.format(new Date(notification.date_creation))}
+                        </time>
+                      </div>
+
+                      <div className="notification-card__body">
+                        <div className="notifications-list__content">
+                          <p className="notification-card__message">
+                            {notification.message}
+                          </p>
+                          {notification.evenement ? (
+                            <div className="notifications-list__event">
+                              <span>{notification.evenement.titre}</span>
+                              {notification.evenement.date_debut && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span>
+                                    {DATE_FORMAT.format(
+                                      new Date(notification.evenement.date_debut),
+                                    )}
+                                  </span>
+                                </>
+                              )}
+                              {notification.evenement.lieu && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span>{notification.evenement.lieu}</span>
+                                </>
+                              )}
+                            </div>
+                          ) : (
+                            <p className="notifications-list__unavailable">
+                              Cet événement n'est plus disponible.
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="notification-card__actions">
+                          {notification.evenement && (
+                            <Link
+                              to={`/evenements/${notification.evenement.id}`}
+                              className="notification-btn-primary"
+                            >
+                              Voir
+                            </Link>
+                          )}
+                          {!notification.lu && (
+                            <button
+                              type="button"
+                              className="notification-btn-link"
+                              onClick={() => markAsRead(notification)}
+                              disabled={busy !== null}
+                            >
+                              {busy === notification.id
+                                ? "Mise à jour…"
+                                : "Marquer comme lu"}
+                              <span className="visually-hidden">
+                                :{" "}
+                                {notification.evenement?.titre ?? notification.message}
+                              </span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                  </li>
+                );
+              })}
             </ul>
 
             {data.count > 20 && (
