@@ -138,3 +138,24 @@ export async function logout() {
     clearSession();
   }
 }
+export async function requestPasswordReset(email) {
+  const res = await fetch("http://localhost:8000/api/auth/password-reset/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+  return res.json();
+}
+
+export async function confirmPasswordReset({ uid, token, password }) {
+  const res = await fetch("http://localhost:8000/api/auth/password-reset/confirm/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ uid, token, password }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.detail || "Lien invalide ou expiré.");
+  }
+  return data;
+}

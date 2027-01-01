@@ -1,3 +1,5 @@
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 import AuthProvider from "./auth/AuthProvider";
@@ -76,6 +78,8 @@ export default function App() {
           </Suspense>
           <PageMotion>
             <Routes>
+            <Route path="/mot-de-passe-oublie" element={<ForgotPasswordPage />} />
+            <Route path="/reinitialiser-mot-de-passe/:uid/:token" element={<ResetPasswordPage />} />
               <Route path="/" element={<HomePage />} />
               <Route path="/evenements" element={<CataloguePage />} />
               <Route path="/evenements/:id" element={<EventDetailPage />} />
