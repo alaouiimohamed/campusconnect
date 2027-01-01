@@ -69,9 +69,10 @@ describe("NotificationsPage", () => {
 
     expect(await screen.findByRole("heading", { name: "Notifications" })).toBeVisible();
     expect(await screen.findByText("Atelier IA générative")).toBeVisible();
-    expect(
-      screen.getByRole("link", { name: "Voir" }),
-    ).toHaveAttribute("href", "/evenements/7");
+    expect(screen.getByRole("link", { name: "Voir" })).toHaveAttribute(
+      "href",
+      "/evenements/7",
+    );
     expect(
       screen.getByRole("link", { name: /Notifications, 1 non lue/ }),
     ).toBeInTheDocument();
